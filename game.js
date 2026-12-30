@@ -1,5 +1,5 @@
-import {house} from './house.js?v=2'
-let john
+import {house} from './house.js?v=3'
+let john,castTap=false
 import * as T from './three.js'
 const $=s=>document.querySelector(s),canvas=$('canvas'),rend=(canvas.getContext('webgl2',{antialias:true})||canvas.getContext('webgl',{antialias:true}))?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3
 function resize(){cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:54;cam.updateProjectionMatrix();rend.setPixelRatio(Math.min(devicePixelRatio,1.6));rend.setSize(innerWidth,innerHeight)}
@@ -87,7 +87,7 @@ $('#life').innerHTML=Array.from({length:5},(_,i)=>'<svg viewBox="0 0 24 22"><pat
 }
 function say(s){$('#toast').textContent=s;expire=time+2.2}
 function reset(n){
-john?.dispose();john=null;buffer=0
+john?.dispose();john=null;buffer=0;castTap=false
 if(rend.shadowMap){rend.shadowMap.enabled=!n;rend.shadowMap.type=T.PCFSoftShadowMap}
 document.body.classList.toggle('john',!n)
 cam.rotation.set(0,0,0,'XYZ');resize()
@@ -95,7 +95,7 @@ if(world){world.traverse(v=>{if(v.isInstancedMesh)v.dispose()});scene.remove(wor
 world=group(scene);build=group(world);level=n;time=0;life=5;enemyHP=n?10:6;mode='run';platforms=[];traps=[];shots=[];cp=0;cool=walk=0;casting=false;keys={};joy=[0,0]
 if(!n){
  hero=wizard();boss=wizard(true)
- john=house({cam,rend,hero,boss,canvas,tone:beep,
+ john=house({cam,rend,hero,boss,canvas,tone:beep,audio:()=>ctx,
  sound:()=>enabled&&!!ctx&&!dlg.open&&!document.hidden,
  show:(hp,roof,enemy)=>{life=hp;mode=roof?'boss':'run';enemyHP=enemy;updateHUD()},
  spell:(p,bad)=>{let m=group(p),c=bad?red:cyan;gem(m,c,0,0,0,.205);aura(m,c,0,0,0,1.2);return m},
@@ -187,16 +187,16 @@ keys={};casting=false;joy=[0,0];$('#stick').style.transform=''
 $('#headline').textContent=title;$('#story').textContent=msg;$('#go').textContent=button;$('#retry').hidden=!!action
 $('#go').onclick=()=>{dlg.close();action?.()};dlg.showModal()}
 dlg.oncancel=e=>{e.preventDefault();if(!$('#retry').hidden)dlg.close()}
-$('#pause').onclick=()=>modal('Пауза',!level?'Поднимись по мебели вдоль стен. Красная вспышка предупреждает о ловушке. F или ✦ замораживает её. Поверни камеру пальцем, мышью с зажатой кнопкой или клавишами Q и E. После потери всех сердец ты вернёшься к началу этажа.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
+$('#pause').onclick=()=>modal('Пауза',!level?'Разбегись и прыгай у края. Голубая полоска под сердцами означает полный разгон. Для активации рун или заморозки ловушки нажми F или ✦. Поворачивай камеру пальцем, мышью или Q и E. После гибели начнёшь с текущего этажа.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
 $('#retry').onclick=()=>{dlg.close();reset(level)}
 $('#sound').onclick=()=>{enabled=!enabled;$('#waves').setAttribute('d',enabled?'M15 8Q19 12 15 16M18 5Q25 12 18 19':'M16 9L22 15M22 9L16 15');beep(540,830)}
 function init(){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume()}
-onkeydown=e=>{if(dlg.open)return;init();if(e.code==='Escape')return $('#pause').click();if(e.code==='Space'){e.preventDefault();if(!e.repeat)buffer=.18}keys[e.code]=1}
+onkeydown=e=>{if(dlg.open)return;init();if(e.code==='Escape')return $('#pause').click();if(john&&e.code==='KeyF'&&!e.repeat)castTap=true;if(e.code==='Space'){e.preventDefault();if(!e.repeat)buffer=.18}keys[e.code]=1}
 onkeyup=e=>keys[e.code]=0
 onblur=()=>{keys={};casting=false;joy=[0,0]}
 onpointerdown=init
 $('#jump').onpointerdown=()=>buffer=.18
-$('#fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);casting=true}
+$('#fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);casting=true;if(john)castTap=true}
 $('#fire').onlostpointercapture=()=>casting=false
 let pad=$('#pad')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
@@ -209,8 +209,8 @@ let d=Math.min(.09,(t-prev)/1000);prev=t
 if(john){
  const input={x:joy[0]+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),
  z:joy[1]+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),
- jump:buffer>0,turn:(keys.KeyQ?1:0)-(keys.KeyE?1:0),fire:keys.KeyF||casting}
- buffer=0;john.frame(d,input,dlg.open);requestAnimationFrame(frame);return
+ jump:buffer>0,tap:castTap,turn:(keys.KeyQ?1:0)-(keys.KeyE?1:0),fire:keys.KeyF||casting}
+ buffer=0;castTap=false;john.frame(d,input,dlg.open);requestAnimationFrame(frame);return
 }
 if(!dlg.open){for(let left=d;left>0&&!dlg.open;left-=.008)tick(Math.min(.008,left))}
 let p=hero.position,battle=cp===10
