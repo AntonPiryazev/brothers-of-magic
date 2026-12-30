@@ -30,7 +30,7 @@ export function paintScene(canvas,scene,cam){
      m.multiplyMatrices(cam.matrixWorldInverse,o.matrixWorld);v.setFromMatrixPosition(m)
      if(v.z<-.35)draw.push({z:v.z+.34,xy:[project(v)],glow:true,r:-m.getMaxScaleOnAxis()*f/v.z*.58,fill:o.material.color.getStyle()})
    }
-   if(!o.isMesh)return
+   if(!o.layers.test(cam.layers)||!o.isMesh||o.material.opacity<.4)return
    const {geometry:g,material:mat}=o
    if(!g.boundingBox)g.computeBoundingBox()
    let a=g.boundingBox.min,b=g.boundingBox.max

@@ -1,4 +1,4 @@
-import {house} from './house.js?v=3'
+import {house} from './house.js?v=4'
 let john,castTap=false
 import * as T from './three.js'
 const $=s=>document.querySelector(s),canvas=$('canvas'),rend=(canvas.getContext('webgl2',{antialias:true})||canvas.getContext('webgl',{antialias:true}))?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3
@@ -99,7 +99,8 @@ if(!n){
  sound:()=>enabled&&!!ctx&&!dlg.open&&!document.hidden,
  show:(hp,roof,enemy)=>{life=hp;mode=roof?'boss':'run';enemyHP=enemy;updateHUD()},
  spell:(p,bad)=>{let m=group(p),c=bad?red:cyan;gem(m,c,0,0,0,.205);aura(m,c,0,0,0,1.2);return m},
- finish:()=>modal('Дом Джона пройден','Джон победил Дрызда. Раненый помощник Пожирателя успел перелететь на соседнюю крышу. Погоню продолжит Фред.','Играть за Фреда',()=>reset(1))})
+ resetInput:()=>{keys={};casting=false;joy=[0,0];buffer=0;castTap=false},
+ finish:stats=>{modal('Дом Джона пройден',stats+'. Джон победил Дрызда. Раненый помощник Пожирателя успел перелететь на соседнюю крышу. Погоню продолжит Фред.','Играть за Фреда',()=>reset(1));$('#retry').hidden=false}})
  return
 }
 let route=n?[0,1,3,.6,-2,-3,0,2.6,1,-1.5]:[0,0,-2.3,-3,0,2.6,1,-2,-2.5,0]
@@ -186,12 +187,12 @@ function modal(title,msg,button,action){
 keys={};casting=false;joy=[0,0];$('#stick').style.transform=''
 $('#headline').textContent=title;$('#story').textContent=msg;$('#go').textContent=button;$('#retry').hidden=!!action
 $('#go').onclick=()=>{dlg.close();action?.()};dlg.showModal()}
-dlg.oncancel=e=>{e.preventDefault();if(!$('#retry').hidden)dlg.close()}
-$('#pause').onclick=()=>modal('Пауза',!level?'Разбегись и прыгай у края. Голубая полоска под сердцами означает полный разгон. Для активации рун или заморозки ловушки нажми F или ✦. Поворачивай камеру пальцем, мышью или Q и E. После гибели начнёшь с текущего этажа.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
+dlg.oncancel=e=>{e.preventDefault();if(!$('#retry').hidden&&!john?.won)dlg.close()}
+$('#pause').onclick=()=>modal('Пауза',!level?'Разбегись и прыгай у края. Голубая полоска под сердцами означает полный разгон. 1–4 или значки — магия. F или ✦ — предметы и заклинание. J — журнал. На четвёртой опоре каждого этажа ищи тайник в стороне от пути. Поворачивай камеру пальцем, мышью или Q и E. После гибели начнёшь с текущего этажа.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
 $('#retry').onclick=()=>{dlg.close();reset(level)}
 $('#sound').onclick=()=>{enabled=!enabled;$('#waves').setAttribute('d',enabled?'M15 8Q19 12 15 16M18 5Q25 12 18 19':'M16 9L22 15M22 9L16 15');beep(540,830)}
 function init(){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume()}
-onkeydown=e=>{if(dlg.open)return;init();if(e.code==='Escape')return $('#pause').click();if(john&&e.code==='KeyF'&&!e.repeat)castTap=true;if(e.code==='Space'){e.preventDefault();if(!e.repeat)buffer=.18}keys[e.code]=1}
+onkeydown=e=>{if(dlg.open||john?.busy())return;init();if(john?.key(e)){e.preventDefault();return}if(e.code==='Escape')return $('#pause').click();if(john&&e.code==='KeyF'&&!e.repeat)castTap=true;if(e.code==='Space'){e.preventDefault();if(!e.repeat)buffer=.18}keys[e.code]=1}
 onkeyup=e=>keys[e.code]=0
 onblur=()=>{keys={};casting=false;joy=[0,0]}
 onpointerdown=init

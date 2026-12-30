@@ -30,6 +30,13 @@ export function trapSound(ctx,p,h){
    tail.connect(amp).connect(out);src.start(t);src.stop(t+d+.01)
  }
  const k=p.trap
+ if(k==='step'){voice(0,.12,340,65,.4,'lowpass');return}
+ if(k==='metal'){voice(0,.12,650,126,.23);voice(0,.27,970,874,.065,'sine');return}
+ if(k==='crackle'||k==='turn'){
+   for(let j=0;j<7;j++)voice(j*.081,k==='turn'?.18:.047,2150+j*300,500,.17)
+   return
+ }
+ if(k==='dash'){voice(0,.33,2600,100,.87);return}
  if(p.stage==='recover'){voice(0,.35,720,130,.34);return}
  if(p.stage==='prepare'){
    if(k==='break'||k==='bite'||k==='door'){
@@ -46,7 +53,7 @@ export function trapSound(ctx,p,h){
    }else if(['steam','acid','fire','flask'].includes(k)){
      voice(0,1.37,4600,550,1.72,'lowpass');voice(.24,1.17,3150,1200,1.33)
      if(k==='flask')for(let j=0;j<5;j++)voice(j*.053,.43,2400+j*300,750,.38,'sine')
-   }else if(['ray','blink','wall'].includes(k)){
+   }else if(['ray','blink','wall','magic'].includes(k)){
      voice(0,1.06,1330,115,.55,'triangle');voice(.24,.84,210,740,.54,'sine')
    }else{
      let at=k==='junk'||k==='fall'?.68:k==='bite'?.39:0

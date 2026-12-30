@@ -1,0 +1,183 @@
+// Floor-local state is disposable. Only the discoveries go into browser storage.
+const {hypot,sin,cos,min,max,PI}=Math
+export const spells=['Левитация','Заморозка','Рывок','Купол']
+export const recharge=[1.25,3,0,4.5]
+export const subtitles=[
+ 'Ну что, Джон? Посмотрим, насколько хорошо ты умеешь прыгать!',
+ 'Любишь читать? Тогда лови мою любимую книгу заклинаний!',
+ 'Кажется, я перепутал ингредиенты. Удачного купания!',
+ 'Даже звёзды сегодня против тебя, Джон!',
+ 'Хватит игр! Жду тебя на крыше. Если доберёшься!'
+]
+export const scenes=[0,5,5,3,14]
+export const lore=[
+ ['Пятно на потолке','Когда Фред впервые поднял чайник в воздух, Джон забыл закрыть крышку. С тех пор над столом цветёт крошечный чайный куст. Часы уверяют, что он отстаёт от весны ровно на семь минут.'],
+ ['Имя в переплёте','На полях старого букваря два десятка раз выведено одно имя — Дрызд. Рядом другой рукой приписано «Вернись домой, ученик. Книги ещё помнят тебя».'],
+ ['Светлячки в банке','Изумрудное зелье светится от смеха крошечных огневиков. Если выпустить их на волю, они укажут дорогу к ближайшему тайнику. Только не щекочи их рядом с открытым котлом.'],
+ ['Погасшая орбита','Пожиратель начал с малых звёзд. Никто не замечал их исчезновения, пока однажды маяк на севере не зажёгся посреди дня. Фред всё ещё ищет потерянное созвездие.'],
+ ['Два ключа','Старый мастер выковал два ключа из осколка одной кометы. Джону достался тот, что открывает путь вверх. Ключ Фреда поворачивается в другую сторону. Вместе они отпирают дверь, которой нет на карте.']
+]
+export const clamp01=v=>max(0,min(1,v))
+export function prepare(m){
+ if(m.roof)return m
+ const {n,route:r}=m
+ const q=m.quest={cool:[0,0,0,0],shield:0,dash:0,spent:false,barrier:false,absorb:-5,
+   tasks:[[],[2,5,8],[2,6,12],[],[]][n],done:[],planets:[1,3,2],aligned:false,
+   keys:0,event:-1,level:-1,bridge:-1,cast:-5,fx:0,loot:-5}
+ for(let p of r.slice(1,-1)){
+   if(n===2&&[4,8].includes(p.i))p.trap='steam'
+   if(n===4&&p.i===18)p.trap='fire'
+   if(n===3&&p.i===11)p.trap='magic'
+   if(p.arcane){p.arcane=false;p.on=true}
+   p.gate=q.tasks.includes(p.i-1)
+   p.lift=(n===0&&[2,5,13].includes(p.i))||(n===4&&p.i===4)
+   p.ice=n===2&&p.i===7
+   p.ward=(n===3&&p.i===16)||(n===4&&p.i===9)
+   p.bridge=n===0&&p.i===12
+   p.locked=(n===1&&p.i===10)||(n===3&&[13,14].includes(p.i))||(n===4&&p.i===14)
+   p.long=n>=2&&p.i===(n===2?18:8)
+   p.frozen=0;p.stopped=0
+   if(p.long){
+     // Move the opposite banks apart, leaving a runway on each side.
+     let before=r[p.i-1]
+     for(let [b,v] of [[before,-.55],[p,1.12]]){
+       b.x=b.X+=v*cos(p.a);b.z=b.Z-=v*sin(p.a)
+     }
+   }
+   if(p.lift){p.low=p.Y-(p.i===2?1.18:2.46);p.y=p.low}
+   if(p.bridge||p.locked||p.gate||p.lift||p.ice||p.ward)p.on=false
+   if(p.back)p.back.on=p.on
+ }
+ // The alcove is reached from the fourth landing. It never advances the spiral.
+ const origin=r[4]
+ q.branch=[1,2].map(j=>{
+   let b={bonus:j,x:origin.x+j*4.25,z:origin.z+(j===1?.89:0),y:origin.Y+j*.81,
+     w:j===1?1.88:2.68,d:j===1?1.84:2.58,h:.32,on:true}
+   if(j===2&&[0,1,4].includes(n)){b.lift=true;b.Y=b.y;b.low=b.y-2.25;b.y=b.low;b.on=false}
+   m.blocks.push(b);return b
+ })
+ return m
+}
+export function ready(m,h,k){
+ const q=m.quest
+ return q&&k<=m.n&&q.cool[k]<=h.time&&(k!==2||(!q.spent&&!h.ground&&h.y>0))
+}
+export function castPower(m,h,k,dx=0,dz=0){
+ const q=m.quest,t=h.time
+ if(!q||k>m.n)return 'Это заклинание пока закрыто'
+ if(!ready(m,h,k))return k===2?'Рывок доступен один раз в воздухе':'Заклинание восстанавливается'
+ let next=m.route[h.last+1],here=h.ground
+ let msg=''
+ if(m.n===4&&here?.i===12&&q.keys<3&&k!==2){
+   if(k!==[0,1,3][q.keys])return 'Механизм ждёт другое заклинание'
+   q.keys++;q.focus=12
+   msg=q.keys===3?'Печать снята!':'Печать  '+q.keys+' / 3'
+   if(k===3)q.shield=t+2.55
+ }else if(k===0){
+   const b=here?.bonus===1?q.branch[1]:next
+   if(!b?.lift||b.raised!=null||hypot(b.x-h.x,b.z-h.z)>7.1)return 'Подойди к предмету с золотыми перьями'
+   b.raised=t;q.focus=b.bonus?-1:b.i
+   msg='Левитация'
+ }else if(k===1){
+   const b=[next,here].find(p=>p&&p.frozen<=t&&p.trap!=='break'&&
+     (p.ice||p.trap||['lamp','book','slide','pot','planet','gear','orbit'].includes(p.kind))&&hypot(h.x-p.x,h.z-p.z)<7.3)
+   if(!b)return 'Рядом нет цели для заморозки'
+   b.frozen=t+4.4;b.silenced=b.frozen;b.trigger=0;q.focus=b.i
+   msg=b.ice?'Лёд выдержит четыре секунды':'Заморозка'
+ }else if(k===2){
+   const len=hypot(dx,dz)
+   q.dx=len>.15?dx/len:-sin(h.dir);q.dz=len>.15?dz/len:-cos(h.dir)
+   q.spent=true;q.dash=.205
+ }else{
+   q.shield=t+2.55
+   msg='Купол поднят'
+ }
+ q.cool[k]=t+recharge[k];q.cast=t;q.fx=k
+ return msg
+}
+export function interact(m,h){
+ const q=m.quest,i=h.ground?.i
+ if(!q)return
+ if(h.ground?.bonus===2)return 'scroll'
+ if(q.tasks.includes(i)&&!q.done.includes(i)){
+   q.done.push(i)
+   return m.n===1?'book':'valve'
+ }
+ if(m.n===3&&[9,10,11,12].includes(i)&&!q.aligned)return 'orbit'
+}
+export function turnPlanet(q,i){
+ q.planets[i]=(q.planets[i]+1)%4
+ q.aligned=q.planets.every(x=>x===0)
+ return q.aligned
+}
+export function effectiveTime(p,t,dt){
+ if(t<p.frozen)p.stopped+=dt
+ return t-p.stopped
+}
+export function beginEvent(m,h){
+ if(!m.quest||m.quest.event>=0)return
+ m.quest.event=h.time
+}
+export function questTick(m,h,dt,event){
+ const q=m.quest,t=h.time
+ if(!q)return
+ if(h.ground){q.spent=false;q.dash=0}
+ if(q.event<0&&h.last>=scenes[m.n]){beginEvent(m,h);event('scene')}
+ if(m.n===0&&h.last>=11&&q.bridge<0){q.bridge=t;event('collapse')}
+ if(m.n===2&&q.event>=0){
+   q.level=q.done.length===3?max(-1,q.level-dt*1.25):min(m.y+.25,q.level+dt*(q.done.length>=2?.131:.176))
+   if(h.y<q.level-.07&&h.immune<=0)event('flood')
+ }
+ let b=q.branch[1]
+ if(b.lift&&b.raised!=null)lift(b,t)
+}
+function lift(p,t){
+ const u=clamp01((t-p.raised)/1.08)
+ p.y=p.low+(p.Y-p.low)*u*u*(3-2*u)
+ p.on=u>=.99
+}
+export function questPlatform(m,h,p,dt){
+ const q=m.quest,t=h.time,age=t-q.event
+ if(!q)return
+ if(p.lift){
+   if(p.raised==null){p.on=false;p.y=p.low}
+   else lift(p,t)
+ }
+ if(p.gate&&!q.done.includes(p.i-1))p.on=false
+ if(p.ice)p.on=t<p.frozen-.001&&p.frozen-t<4.2&&q.done.includes(6)
+ if(p.bridge)p.on=q.bridge>=0&&t-q.bridge>=1.8
+ if(p.locked&&!(m.n===1?q.done.length===3:m.n===3?q.aligned:q.keys===3))p.on=false
+ if(p.ward){
+   if(!q.barrier&&q.shield>t&&hypot(h.x-p.x,h.z-p.z)<3.05){
+     q.barrier=true;q.absorb=t
+   }
+   p.on=q.barrier
+ }
+ if(m.n===2&&p.trap==='steam'&&p.i!==4&&q.done.includes(p.i===3?2:p.i===8?6:12)){p.hot=p.warning=false;p.stage="idle"}
+ if(m.n===1&&q.event>=0&&p.kind==='book'){
+   p.x+=.24*sin((t-p.stopped)*2.1+p.i)
+   p.z+=.24*cos((t-p.stopped)*2.1+p.i)
+ }
+ if(m.n===3&&q.event>=0){
+   if(!q.aligned&&p.i===1)q.spin=(q.spin||0)+dt
+   if(p.kind==='orbit'||p.kind==='gear')p.turn+=(p.kind==='gear'?-1:1)*((p.spin||0))
+   if(!q.aligned&&t>=p.frozen&&(p.kind==='gear'||p.kind==='orbit'))p.spin=(p.spin||0)+dt*(1.07+.45*sin(t*2.7))
+   if(p.kind==='planet'){
+     const amp=q.aligned?max(0,(q.fade??0)-t):1
+     p.x+=.34*amp*sin(3*(t-p.stopped)+p.i)
+     p.z+=.36*amp*cos(2.4*(t-p.stopped)+p.i)
+   }
+ }
+ if(m.n===4&&q.event>=0&&p.i>=15){
+   const elapsed=age-(p.i-15)*4.6
+   if(elapsed>5.3&&elapsed<8.5){p.on=false;p.falling=elapsed-5.3}
+   else {p.falling=0;if(elapsed>4&&elapsed<=5.3){p.warning=true;p.charge=(elapsed-4)/1.3}}
+ }
+ if(p.back){p.back.on=p.on;p.back.y=p.y+p.back.h}
+}
+export function repel(m,h,trap){
+ let q=m.quest
+ if(!q||q.shield<=h.time||!['fire','ray','wall','magic'].includes(trap))return false
+ if(h.time-q.absorb>.24)q.absorb=h.time
+ return true
+}

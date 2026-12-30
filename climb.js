@@ -1,3 +1,4 @@
+import {questTick,questPlatform,effectiveTime,repel} from './quest.js'
 // Coordinates are local to the current storey. The landing seals behind John.
 export const names=['Жилая комната','Волшебная библиотека','Лаборатория зелий','Астрономическая башня','Чердак','Крыша']
 const paths=[
@@ -92,8 +93,8 @@ export function room(n){
 export function inside(p,x,z,r=0){
  return p.round?hypot(x-p.x,z-p.z)<p.w/2+r:abs(x-p.x)<p.w/2+r&&abs(z-p.z)<p.d/2+r
 }
-export function animate(p,t,standing,near=false){
- const k=p.kind,phase=t*1.52+p.i,period=p.trap==='blink'?4.4:4.85
+export function animate(p,t,standing,near=false,motion=t){
+ const k=p.kind,phase=motion*1.52+p.i,period=p.trap==='blink'?4.4:4.85
  let u=p.silenced>0?(t-p.silenced+.95)%period-.95:(t+p.i*.83)%period-1.6
  let prep=.87,attack=1.07,recover=.66
  if(p.trap==='bite'){
@@ -132,7 +133,7 @@ export function animate(p,t,standing,near=false){
    p.back.x=p.x-sin(p.a)*offset;p.back.z=p.z-cos(p.a)*offset
    p.back.y=p.y+p.back.h;p.back.on=p.on
  }
- if(k==='gear'||k==='orbit')p.turn=t*(k==='orbit'?1.05:-.68)
+ if(k==='gear'||k==='orbit')p.turn=motion*(k==='orbit'?1.05:-.68)
 }
 export function activate(p,t){
  if(p.arcane){p.until=t+6.5;p.silenced=t+2.6}
@@ -170,10 +171,12 @@ export function danger(p,h){
 }
 export function move(map,h,dx,dz,dt,event=()=>{}){
  const prev=h.ground,t=h.time+=dt
+ if(map.quest)questTick(map,h,dt,event)
  h.immune-=dt;h.grace-=dt;h.boost-=dt
  for(const p of map.route.slice(1,-1)){
    let {x,y,z,turn}=p
-   animate(p,t,p===prev,hypot(h.x-p.x,h.z-p.z,h.y-p.y)<4.4)
+   animate(p,t,p===prev,hypot(h.x-p.x,h.z-p.z,h.y-p.y)<4.4,map.quest?effectiveTime(p,t,dt):t)
+   if(map.quest)questPlatform(map,h,p,dt)
    if((p===prev||p.back&&p.back===prev)&&p.on){
      const u=h.x-x,v=h.z-z,b=p.turn-turn
      h.x=p.x+u*cos(b)+v*sin(b);h.z=p.z+v*cos(b)-u*sin(b);h.y+=p.y-y
@@ -195,9 +198,11 @@ export function move(map,h,dx,dz,dt,event=()=>{}){
  const accel=grounded?(prev.slick?(dx||dz?18:6.7):(dx||dz)?27:43):16
  const f=map.roof?1:Math.min(1,accel*dt/(hypot(ax,az)||1))
  h.vx+=ax*f;h.vz+=az*f
+ const q=map.quest,extra=q?.dash?Math.min(dt,q.dash)*9:0
+ if(extra)q.dash=Math.max(0,q.dash-dt)
  for(const key of ['x','z']){
    const limit=map.bound-(map.roof?.75:1.66)
-   h[key]=clamp(h[key]+h['v'+key]*dt,-limit,limit)
+   h[key]=clamp(h[key]+h['v'+key]*dt+(extra?extra*q['d'+key]:0),-limit,limit)
    for(const p of map.blocks){
      if((h.grace>0&&p.i===h.last&&h.y>p.y-.09)||!p.on||p.y<=h.y+.005||p.y-p.h>=h.y+HEIGHT-.001||!inside(p,h.x,h.z,R))continue
      if(p.round){
@@ -227,7 +232,8 @@ export function move(map,h,dx,dz,dt,event=()=>{}){
    const drop=h.apex-h.y;h.apex=h.y
    if(g!==prev){
      if(g.i===20){event('exit');return}
-     if(g.i!==undefined&&g.i!==h.last){h.last=g.i;event('land',g)}
+     if(g.bonus)event('bonus',g)
+     else if(g.i!==undefined&&g.i!==h.last){h.last=g.i;event('land',g)}
      else if(g.i===undefined&&g.y<map.route[h.last].y){
        h.last=map.route.findLast(p=>p.y<=g.y)?.i||0
        event('land',map.route[h.last])
@@ -238,7 +244,7 @@ export function move(map,h,dx,dz,dt,event=()=>{}){
    }
    if(map.n===2&&g.i===9)h.boost=5
  }
- if(h.immune<=0)for(let p of map.route)if(p.trap&&danger(p,h)===true){event('hit',p);break}
+ if(h.immune<=0)for(let p of map.route)if(p.trap&&danger(p,h)===true){if(!repel(map,h,p.trap))event('hit',p);break}
 }
 // Clip the entire camera boom against expanded solid bounds.
 export function boom(blocks,o,v,len){

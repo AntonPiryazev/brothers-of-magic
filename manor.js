@@ -533,7 +533,11 @@ function interior(base,live,map,anim){
    let g=group(live,4*sin(j),3+j*.84,4*cos(j))
    if(j%2)book(g,0,0,0,1.02,.76,.17,j)
    else {drum(g,cream,0,0,0,.14,1.2);drum(g,brass,0,0,0,.15,.14);g.rotation.z=1}
-   anim.push(t=>{g.rotation.y=.6*t+j;g.position.y=3+j*.84+.34*sin(t+j)})
+   batch(g)
+   anim.push(t=>{
+     let a=t*.6+j+(map.quest?.event>=0?(t-map.quest.event)*1.3:0)
+     g.rotation.y=a;g.position.set(4*sin(a),3+j*.84+.34*sin(t+j),4*cos(a))
+   })
  }
  if(n===2){
    cauldron(group(base,0,1.75,-1.7),1.48,0x37ffaf)
@@ -547,7 +551,7 @@ function interior(base,live,map,anim){
  }
  if(n===3){
    // A brass refractor on a three-legged mount.
-   let scope=group(base,0,2.4,-1.7)
+   let scope=group(live,0,2.4,-1.7)
    for(let j=0;j<3;j++)line(scope,honey,[0,0,0],[1.35*sin(tau*j/3),-1.42,1.35*cos(tau*j/3)],.11)
    let tube=group(scope);tube.rotation.z=-1.05
    drum(tube,ink,0,.2,0,.32,4,1.86)
@@ -559,7 +563,7 @@ function interior(base,live,map,anim){
    for(let j=0;j<5;j++){
      let g=group(live,0,5.1,-1.7),r=1.5+j*.7;g.rotation.z=j*.32
      circle(g,brass,0,0,0,r,.009);ball(g,covers[j],r,0,0,.27+j*.06)
-     anim.push(t=>g.rotation.y=t*.6/(1+.43*j)+j)
+     anim.push(t=>g.rotation.y=(t*.6+(map.quest?.spin||0)*2)/(1+.43*j)+j)
    }
    for(let j=0;j<17;j++){
      const coord=i=>[4*cos(i*.8),H-2.8+sin(i*1.4),4*sin(i*.8)]
@@ -567,7 +571,7 @@ function interior(base,live,map,anim){
    }
  }
  if(n===4){
-   let g=group(base,0,0,-1.7)
+   let g=group(live,0,0,-1.7);anim.push(t=>{g.scale.y=1+.049*sin(t*4);g.rotation.z=.038*cos(t*3)})
    beam(g,wood,0,1,0,2.4,2,1.7)
    for(let j=-6;j<=6;j++)drum(g,0xb9a7a5,j*.2,1.08,0,1+sin(j)*.04,2.16,.85).scale.x=.22
    circle(g,brass,0,2.28,0,.61,.09,false).rotation.z=.22
@@ -753,6 +757,12 @@ function trap(root,p,anim){
      }
    })
  }
+ if(k==='magic'){
+   ball(g,0xff4294,0,0,0,.39,true)
+   circle(g,gold,0,0,0,.53,.054,false);halo(g,0xce366b,0,0,0,2.1)
+   for(let j=0;j<6;j++)jewel(g,cream,.52*sin(j*PI/3),.52*cos(j*PI/3),0,.085)
+   updates.push((t,b)=>{g.position.y=.78+Math.sin(b.progress*PI)*.21;g.rotation.z=t*4})
+ }
  if(k==='ray'||k==='wall'){
    let rotors=[]
    for(let s of [-1,1]){
@@ -798,7 +808,7 @@ function trap(root,p,anim){
  let detailCount=14
  anim.push((t,h,quality)=>{
    const distance=Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)
-   root.visible=distance<20
+   root.visible=distance<[12,16,20][quality]&&(!p.gate||p.on||p.trap==='steam')
    if(!root.visible)return
    detailCount=[5,9,14][quality]
    remnant.visible=!p.on;frost.visible=p.silenced>t
@@ -810,6 +820,354 @@ function trap(root,p,anim){
    for(let f of updates)f(t,p)
  })
 }
+// Cost of a swarm is one draw call. Reuse a transform for every particle.
+function swarm(root,count,shape,color,anim,update){
+ const mat=reuse('swarm'+color,()=>new T.MeshBasicMaterial({color}))
+ const geo=reuse('swarmGeo'+shape,()=>shape==='spark'?new T.OctahedronGeometry():new T.BoxGeometry())
+ const cloud=node(root,new T.InstancedMesh(geo,mat,count)),o=new T.Object3D()
+ cloud.frustumCulled=false;cloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ anim.push((t,h,quality)=>{
+   cloud.count=Math.floor(count*[.45,.75,1][quality])
+   for(let j=0;j<cloud.count;j++){
+     o.rotation.set(0,0,0);o.scale.setScalar(.06)
+     update(o,j,t,h,cloud)
+     if(!cloud.visible)return
+     o.updateMatrix();cloud.setMatrixAt(j,o.matrix)
+   }
+   cloud.instanceMatrix.needsUpdate=true
+ })
+ return cloud
+}
+// Small animated props share geometry. Preserve each original transform for
+// animation, and upload the visible transforms together once per frame.
+function combineProps(root,anim){
+ const bins=new Map()
+ root.traverse(o=>{
+   if(!o.isMesh||o.isInstancedMesh||o.material.transparent||o.material.envMap||o.material.map)return
+   const key=o.geometry.id+'-'+o.material.type
+   if(!bins.has(key))bins.set(key,[])
+   bins.get(key).push(o)
+ })
+ const packs=[]
+ for(const [key,items] of bins){
+   if(items.length<4)continue
+   const first=items[0],mat=reuse('prop'+first.material.type,()=>{
+     const m=first.material.clone();m.color.set(0xffffff);return m
+   })
+   const pack=node(root,new T.InstancedMesh(first.geometry,mat,items.length))
+   pack.frustumCulled=false;pack.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   for(let o of items)o.layers.disable(0)
+   packs.push({pack,items})
+ }
+ anim.push((t,h,quality)=>{
+   root.updateMatrixWorld(true)
+   for(const {pack,items} of packs){
+     let i=0
+     for(let o of items){
+       let p=o
+       while(p!==root&&p.visible)p=p.parent
+       if(p!==root)continue
+       const pos=o.matrixWorld.elements
+       if(quality===0&&Math.abs(pos[13]-h.y)>15)continue
+       pack.setMatrixAt(i,o.matrixWorld);pack.setColorAt(i++,o.material.color)
+     }
+     pack.visible=i>0;pack.count=i
+     if(i){pack.instanceMatrix.needsUpdate=true;pack.instanceColor.needsUpdate=true}
+   }
+ })
+}
+function adventure(map,live,anim,sun){
+ const {quest:q,n,route:r,y:H}=map
+ const ice=0x8cfaff,amber=0xffc252,rose=0xff497e
+ const sat=x=>Math.min(1,Math.max(0,x))
+ const dome=group(live)
+ let glass=ball(dome,ice,0,0,0,1.32,true)
+ glass.material=reuse('dome',()=>new T.MeshBasicMaterial({color:0x86ffe2,transparent:true,opacity:.19,depthWrite:false}))
+ let trim=group(dome)
+ for(let s of [-1,1])circle(trim,0x93ffd0,0,s*.14,0,1.31,.012)
+ for(let j=0;j<12;j++){
+   let a=j*PI/6,g=group(trim,1.31*sin(a),0,1.31*cos(a));g.rotation.y=a
+   jewel(g,0xbaffd1,0,0,0,.074)
+ }
+ batch(trim)
+ const hit=halo(dome,0xb0fff1,0,0,0,4)
+ anim.push((t,h)=>{
+   dome.visible=q.shield>t;dome.position.set(h.x,h.y+1,h.z)
+   trim.rotation.y=t*1.1;trim.rotation.z=.27*sin(t*3)
+   hit.visible=t-q.absorb<.26
+   dome.scale.setScalar(.94+sat((q.shield-t)*3)*.06+sat(1-(t-q.absorb)*4)*.22)
+ })
+ swarm(live,32,'spark',0xfedbff,anim,(o,j,t,h,c)=>{
+   let f=(j*.618+t*1.3)%1,a=j*2.39+t*6,age=t-q.cast
+   c.visible=age<1||t-q.loot<.83
+   if(!c.visible)return
+   if(t-q.loot<.83){
+     let u=t-q.loot;o.position.set(h.x+sin(a)*u*2,h.y+u*3+f,h.z+cos(a)*u*2)
+   }else if(q.fx<2){
+     const b=q.focus===-1?q.branch[1]:r[q.focus]
+     o.position.set(h.x+f*(b.x-h.x)+.18*sin(a),h.y+1.35+f*(b.y-h.y-1.1)+.21*cos(a),h.z+f*(b.z-h.z)+.16*cos(a))
+   }else if(q.fx===2){
+     c.visible=age<.52;o.position.set(h.x-q.dx*3*f+.25*sin(a),h.y+1+sin(a)*.6,h.z-q.dz*3*f+.25*cos(a));o.scale.setScalar(.126*(1-f))
+   }else o.position.set(h.x+1.22*sin(a),h.y+2*f,h.z+1.22*cos(a))
+ })
+ for(let b of q.branch){
+   let g=group(live)
+   if(b.bonus===1){
+     book(g,0,-.16,0,b.w,b.d,.3,n);batch(g)
+     let rune=group(g,0,.85,0)
+     for(let s of [-1,1]){
+       box(rune,amber,s*.14,0,0,.056,.79,.063,null,true).rotation.z=s*.48
+       box(rune,amber,s*.14,.25,0,.053,.39,.066,null,true).rotation.z=-s*.85
+     }
+     circle(rune,gold,0,.08,0,.51,.035,false);halo(rune,amber,0,.1,0,2.4)
+     anim.push(t=>{rune.visible=!q.r;rune.rotation.y=t*1.8;rune.position.y=.9+.15*sin(t*3)})
+   }else{
+     // Sliding portrait, bookcase or cupboard hiding the scroll.
+     surface(g,b.w,b.d,colors[n],.23)
+     let back=group(g,1.16,0,0);back.rotation.y=-PI/2
+     ornate(back,0,1,0,2.48,2.08,wood)
+     let door=group(back,0,1,.28)
+     ornate(door,0,0,0,2.12,1.82,colors[n])
+     if(n===1){rows(door,-.75,.28,1.81);rows(door,.08,.28,1.81)}
+     else{circle(door,brass,0,0,.15,.65,.055,false);crest(door,0,.22,.46,gold)}
+     batch(door)
+     if(n===2||n===4){
+       let boxBase=group(back,0,.26,.56)
+       cushion(boxBase,oak,0,0,0,1.22,.49,.65)
+       for(let s of [-1,1])box(boxBase,brass,s*.41,0,0,.09,.51,.68)
+       box(boxBase,gold,0,.09,.36,.19,.23,.05)
+       let lid=group(boxBase,0,.25,-.32)
+       cushion(lid,honey,0,.09,.32,1.26,.24,.68)
+       anim.push((t,h)=>lid.rotation.x=-1.52*sat((3-Math.hypot(b.x-h.x,b.y-h.y,b.z-h.z))/2))
+     }
+     let roll=group(back,0,.94,.18)
+     drum(roll,cream,0,0,0,.137,1.07);drum(roll,rose,0,0,0,.15,.176)
+     for(let s of [-1,1])drum(roll,gold,0,s*.54,0,.166,.06)
+     halo(roll,amber,0,0,.07,1.72)
+     anim.push((t,h)=>{
+       const f=sat((4-Math.hypot(b.x-h.x,b.y-h.y,b.z-h.z))/2)
+       door.position.x=f*1.94;roll.position.z=.18+f*.68;roll.rotation.z=.35+sin(t)*.19;roll.visible=!q.s
+     })
+   }
+   anim.push((t,h,quality)=>{
+     g.position.set(b.x,b.y,b.z)
+     g.visible=quality>0||Math.hypot(h.x-b.x,h.y-b.y,h.z-b.z)<16
+   })
+ }
+ for(const p of [...r.slice(1,-1),...q.branch]){
+   if(p.lift){
+     let feather=group(live)
+     box(feather,gold,0,0,0,.05,.97,.05,null,true)
+     for(let j=0;j<6;j++)for(let s of [-1,1])box(feather,amber,.088*s,j*.107-.18,0,.216,.054,.04,null,true).rotation.z=s*.57
+     halo(feather,amber,0,0,0,1.63);batch(feather)
+     anim.push(t=>{feather.visible=!p.on;feather.position.set(p.x,p.y+.83+.13*sin(t*4),p.z);feather.rotation.set(0,t,.56)})
+   }
+   if(p.ward){
+     let ward=group(live,p.x,p.y,p.z);ward.rotation.y=p.a
+     for(let y of [.36,.88,1.4]){
+       box(ward,rose,0,y,0,.068,.07,p.d+1,null,true)
+       for(let s of [-1,1])jewel(ward,rose,0,y,s*(p.d+1)/2,.145)
+     }
+     halo(ward,rose,0,.78,0,3.8);batch(ward)
+     anim.push(t=>{ward.visible=!q.barrier;ward.position.y=p.y+.14*sin(t*6)})
+   }
+   if(p.ice){
+     let vat=group(live,p.x,p.y-.075,p.z)
+     box(vat,0x79ec47,0,0,0,p.w,.066,p.d,null,true)
+     for(let s of [-1,1])beam(vat,brass,0,0,s*p.d/2,p.w,.09,.08)
+     let sheet=box(vat,ice,0,.06,0,p.w,.055,p.d,null,true)
+     anim.push(t=>sheet.scale.x=p.w*sat((4.4-p.frozen+t)*5)*sat((p.frozen-t)*4))
+   }
+   if(q.tasks.includes(p.i)||n===3&&p.i===9||n===4&&p.i===12){
+     let mark=group(live)
+     if(n===1){book(mark,0,0,0,.84,.64,.24,p.i);mark.rotation.x=.8}
+     if(n===2){
+       circle(mark,0xdd4621,0,0,0,.42,.12,false)
+       drum(mark,brass,0,0,0,.112,.32).rotation.x=PI/2
+       for(let k=0;k<3;k++)box(mark,copper,0,0,0,.75,.054,.071).rotation.z=k*PI/3
+     }
+     if(n>2)for(let k=0;k<3;k++){
+       let orbit=group(mark);orbit.rotation.x=k*.86
+       circle(orbit,gold,0,0,0,.52,.045,false);jewel(orbit,[amber,ice,rose][k],.52,0,0,.114)
+     }
+     halo(mark,amber,0,0,0,1.88);batch(mark)
+     anim.push(t=>{
+       mark.visible=!(q.done.includes(p.i)||q.aligned||q.keys===3)
+       mark.position.set(p.x-.62*sin(p.a),p.y+1.09+.13*sin(3*t),p.z-.62*cos(p.a))
+       if(n===2){mark.rotation.y=p.a+PI/2;mark.rotation.z=t*.64}
+       else mark.rotation.y=t
+     })
+   }
+ }
+ // Crystals cluster on the edges, then flicker before thawing.
+ swarm(live,22,'spark',ice,anim,(o,j,t,h,c)=>{
+   const p=r.find(b=>b.frozen>t);c.visible=!!p
+   if(!p)return
+   const a=j*2.4,f=p.frozen-t
+   o.position.set(p.x+.43*p.w*sin(a),p.y+.15+.09*sin(t*5+j),p.z+.43*p.d*cos(a))
+   o.scale.set(.084,.27*sat((4.4-f)*4)*(f<1?.59+.4*sin(24*t):1),.084)
+ })
+ const glyph=group(live,0,H*.56+1.95,-5.7)
+ for(let k of [1.73,2.03])circle(glyph,brass,0,0,0,k,.012,false)
+ for(let j=0;j<18;j++)jewel(glyph,rose,1.87*sin(j*tau/18),1.87*cos(j*tau/18),0,.085)
+ halo(glyph,0xbe2266,0,0,0,6);batch(glyph)
+ anim.push(()=>{glyph.visible=!!q.scene;glyph.rotation.z=q.scene*3})
+ swarm(live,62,'spark',rose,anim,(o,j,t,h,c)=>{
+   let a=q.scene||0,u=(j*.618+a*3)%1,k=j*2.4+a*7
+   c.visible=!!a
+   o.position.set((1.2+u)*sin(k),H*.56+u*4,-5+cos(k))
+   if(a>.47&&j%2)o.position.set(-.83*(1-u),H*.56+2.9-(H*.56+1)*u,-4.58+u*4)
+ })
+ scenery(map,live,anim,sun)
+}
+function scenery(map,live,anim,sun){
+ const {quest:q,n,route:r,y:H}=map
+ const elapsed=t=>q.event<0?-1:q.scene?(q.scene-.72)*4.35:t-q.event+1.23
+ const sat=x=>Math.min(1,Math.max(0,x))
+ const angry=()=>q.event>=0&&!q.aligned
+ if(n<=1||n===4){
+   let pet=group(live,-9,1,1)
+   ball(pet,n===4?ink:colors[1],0,0,0,.32)
+   for(let s of [-1,1]){
+     jewel(pet,gold,s*.125,.08,.28,.05)
+     if(n===4)for(let k=0;k<4;k++)line(pet,ink,[0,0,0],[s*.65,-.17,(k-1.5)*.29],.041)
+     else drum(pet,honey,s*.19,.28,0,.13,.33,.06)
+   }
+   batch(pet)
+   anim.push((t,h)=>{
+     pet.position.y=(n===4?3.5+2.7*sin(t*1.6):.4+.22*Math.abs(sin(4*t)))
+     pet.position.x=-10+sat((5-Math.hypot(h.x+10,h.z-1))/2)*3;pet.rotation.y=Math.atan2(h.x-pet.position.x,h.z-1)
+   })
+ }
+ if(n===0){
+   const stair=group(live)
+   for(let j=0;j<12;j++)beam(stair,oak,0,1.66+j*.31,1.6-j*.68,2.78,.21,.65)
+   for(let s of [-1,1])line(stair,honey,[1.34*s,2.38,1.6],[1.34*s,5.83,-5.95],.068)
+   batch(stair)
+   anim.push(t=>{stair.visible=elapsed(t)<.05})
+   swarm(live,79,'wood',honey,anim,(o,j,t,h,c)=>{
+     let u=elapsed(t);c.visible=u>=.05&&u<1.6
+     o.position.set(3*u*sin(j),1.64+(j%12)*.31+u*2-5*u*u,1.6-(j%12)*.68+u*cos(j))
+     o.scale.set(.74,.14,.29);o.rotation.set(j*u,0,u*6)
+   })
+   const pot=group(live,-.47,1.98,-1.7)
+   ball(pot,cream,0,0,0,.38);drum(pot,brass,0,.31,0,.26,.09)
+   ball(pot,gold,0,.42,0,.085);circle(pot,honey,-.35,0,0,.24,.14,false)
+   curve(pot,'spout',cream,[[.25,0,0],[.5,.04,0],[.66,.25,0],[.82,.31,0]],.081);batch(pot)
+   const tea=drum(live,0xac5b20,.32,1.51,-1.7,.027,.58)
+   anim.push(t=>{pot.rotation.z=-.42-.35*sin(t);tea.visible=sin(t)>.38;tea.position.y=1.58-.13*sin(t)})
+   for(let j=0;j<3;j++){
+     let cup=group(live);drum(cup,cream,0,0,0,.123,.23,1.24);drum(cup,honey,0,.12,0,.146,.016)
+     drum(cup,cream,0,-.135,0,.24,.044);circle(cup,brass,.163,.03,0,.072,.16,false)
+     anim.push(t=>cup.position.set(j?.88*sin(t+j*2):.34,1.46+.085*sin(t*2+j),j?-1.03+.16*cos(t+j):-1.7))
+     let flame=group(live);candle(flame,0,0,0)
+     anim.push(t=>flame.position.set(-6+.51*sin(t+j),4+j*2+.28*cos(t+j),4-j*3))
+   }
+   let brush=group(live);broom(brush)
+   anim.push(t=>{brush.position.set(-7+1.8*sin(t),1.46,6);brush.rotation.z=-1.24+.23*sin(5*t)})
+   for(let j=0;j<2;j++){
+     let pic=group(live,-15.08,4.35+4*j,4.3-j*9);pic.rotation.y=PI/2
+     ornate(pic,0,0,0,2.5,3.2,0x51304f)
+     ball(pic,honey,0,0,.04,.96);drum(pic,ink,0,.89,.26,.97,.14)
+     for(let s of [-1,1]){
+       ball(pic,cream,s*.37,.03,.87,.23)
+       let eye=ball(pic,ink,s*.37,.04,1.05,.096)
+       anim.push((t,h)=>{eye.position.x=s*.37+.105*Math.tanh((pic.position.z-h.z)*.41);eye.position.y=.045+.092*Math.tanh(h.y-pic.position.y+1)})
+     }
+   }
+   const b=r[12]
+   for(let j=0;j<6;j++){
+     let g=group(live);book(g,0,0,0,.64,.48,.13,j);batch(g)
+     anim.push(t=>{let u=t-q.bridge-.83-j*.078;g.visible=q.bridge>=0&&u>0&&u<2
+       g.position.set(b.x-u*(1+j*.31),b.y+1.6+u*2-5*u*u,b.z+sin(j)*u*2);g.rotation.set(u*j,1,u*2)})
+   }
+   swarm(live,64,'spark',cream,anim,(o,j,t,h,c)=>{
+     let u=t-q.bridge-1.77;c.visible=q.bridge>=0&&u>0&&u<1.3
+     o.position.set(b.x+sin(j*3.4)*u*2,b.y+u*(1+j%4)*.43,b.z+cos(j)*u*2)
+     o.scale.setScalar(.095*(1.3-u))
+   })
+ }
+ if(n===1){
+   for(let j=0;j<2;j++){
+     let g=group(live),turn=[];grimoire(g,turn)
+     anim.push(t=>{turn.forEach(fn=>fn(t*.49));g.position.set(-8+sin(t+j*PI),4+j*2+.36*sin(t*2),1-j*4+cos(t));g.rotation.y=t*.6})
+     let roll=group(live,8,7+j*5,-3)
+     box(roll,cream,0,0,0,1.2,1.75,.026)
+     for(let s of [-1,1])drum(roll,honey,0,s*.87,0,.148,1.47).rotation.z=PI/2
+     crest(roll,0,.066,.38,0x60ffe8)
+     anim.push(t=>{roll.scale.y=.61+.37*sin(t+j);roll.rotation.y=sin(.7*t+j)})
+   }
+   for(let j=0;j<6;j++){
+     const star=group(live,15.18,5+j*2,3*sin(j))
+     star.rotation.y=-PI/2;crest(star,0,0,.71,light[1]);batch(star)
+     anim.push(t=>star.scale.setScalar(.51+.49*sin(j+t)))
+   }
+   for(let k=0;k<3;k++)swarm(live,41,'paper',[cream,0xb14b54,0x77ffd3][k],anim,(o,j,t,h,c)=>{
+     let v=elapsed(t);c.visible=v>0
+     let u=(v*.12+j*.618)%1,a=j*2.4+v*(1.65-k*.18),d=(1.34+5.68*u)*sat(v)
+     o.position.set(sin(a)*d,u*(H-1),cos(a)*d)
+     o.rotation.set(j+a,a,.57*sin(a));if(k<2)o.scale.set(k?.99:.65,k?.172:.03,k?.73:.51)
+   })
+   anim.push(t=>sun.intensity=angry()?1.49+.32*sin(t*3):1.75)
+ }
+ if(n===2){
+   const liquid=group(live)
+   box(liquid,0x288979,0,-.14,0,33,.28,33,null,true)
+   for(let j=0;j<5;j++)circle(liquid,0x83ffad,0,.021,-1.7,1+j*2.6,.005)
+   anim.push(t=>{liquid.position.y=q.level;liquid.visible=q.level>0;liquid.rotation.y=.013*sin(t)})
+   swarm(live,175,'spark',0x9dffc1,anim,(o,j,t,h,c)=>{
+     c.visible=q.level>0;o.position.set(15*sin(j*3.2),q.level+.33*((j*.37+t)%1),15*cos(j*.79));o.scale.setScalar(.1+.062*sin(j+t*7))
+   })
+   const burst=halo(live,0xacff57,0,2,-1.7,9)
+   let stir=group(live,0,2,-1.7);beam(stir,honey,.51,.5,0,.115,2.3,.12).rotation.z=-.29
+   anim.push(t=>{let a=elapsed(t);burst.visible=a>0&&a<1;burst.scale.setScalar(14*(1-sat(a)));stir.rotation.y=t*3;stir.visible=a<.1})
+   swarm(live,80,'spark',0xbdff47,anim,(o,j,t,h,c)=>{
+     let u=elapsed(t);c.visible=u>=0&&u<2
+     o.position.set(sin(j)*u*4,2+u*(j%8+3)-u*u*5,-1.7+cos(j)*u*4);o.scale.setScalar(.15)
+   })
+   for(let j=0;j<3;j++){
+     let x=-9+j*.56
+     let tube=drum(live,light[n],x,6,-9,.19,11)
+     tube.material=reuse('pipeglass',()=>new T.MeshStandardMaterial({color:0x9cffef,transparent:true,opacity:.32,depthWrite:false,envMap:probe}))
+     for(let y of [.5,6,11.5])drum(live,copper,x,y,-9,.23,.25)
+     let flask=group(live);bottle(flask,0,0,0,0xd956ff,1.67)
+     let orb=ball(flask,light[n],0,.27,0,.295,true)
+     orb.material=reuse('brew'+j,()=>new T.MeshBasicMaterial())
+     anim.push(t=>{flask.position.set(3*sin(t+j*2),3.7+.3*sin(3*t+j),-1.7+3*cos(t+j*2));orb.material.color.setHSL((t*.17+j*.38)%1,.87,.61)})
+   }
+   swarm(live,33,'spark',light[n],anim,(o,j,t)=>{o.position.set(-9+j%3*.56,.5+(t*3+j*.62)%11,-9);o.scale.set(.115,.28,.115)})
+ }
+ if(n===3){
+   const bolt=group(live,0,5.1,-1.7)
+   for(let j=0;j<13;j++)line(bolt,light[3],[.56*sin(j*2.3),j,0],[.56*sin((j+1)*2.3),j+1,0],.065)
+   batch(bolt)
+   anim.push(t=>{bolt.visible=angry()&&t%1.73<.36;bolt.rotation.y=t*4;sun.intensity=bolt.visible?3.1:1.75})
+   swarm(live,48,'spark',0xaffeef,anim,(o,j,t)=>{
+     let f=(t*.24-j*.002+1)%1;o.position.set((f-.5)*34,18-5*f,-14.5);o.scale.setScalar(.192*(1-j/49))
+   })
+   swarm(live,79,'spark',gold,anim,(o,j,t,h,c)=>{
+     c.visible=angry();let v=(t+j*.277)%1;o.position.set(6*v*cos(j),5+sin(j*3)*v*5,-1.7+6*v*sin(j))
+   })
+ }
+ if(n===4){
+   const mirror=group(live,-9,2,3);mirror.scale.y=1.4
+   circle(mirror,brass,0,0,0,1,.095,false)
+   let pane=ball(mirror,0xc490ea,0,0,0,.974);pane.scale.z=.086
+   pane.material=reuse('magicMirror',()=>new T.MeshStandardMaterial({color:0x9769fa,envMap:probe,metalness:.78,roughness:.18}))
+   let toy=group(live,-7,.58,4);ball(toy,oak,0,0,0,.42);ball(toy,honey,0,.53,0,.34)
+   for(let s of [-1,1]){ball(toy,oak,s*.26,.78,0,.155);ball(toy,ink,s*.13,.56,.27,.055);ball(toy,honey,s*.33,-.26,0,.234)}
+   batch(toy)
+   anim.push(t=>{mirror.rotation.y=.25*sin(t*2);toy.rotation.z=.24*sin(t*3)})
+   for(let j=0;j<7;j++){
+     let beamlet=beam(live,wood,0,0,0,5,.34,.52)
+     anim.push(t=>{let a=elapsed(t)-j*2.53;beamlet.position.set(9-j*3,H-.69-4*Math.max(a,0)**2,8.35);beamlet.rotation.z=.73*Math.max(a,0);beamlet.visible=a<3})
+   }
+   swarm(live,145,'wood',0xc39265,anim,(o,j,t,h,c)=>{
+     c.visible=q.event>=0;let a=(t*.56+j*.19)%1;o.position.set(11*sin(j*2.4)+a*2,H-a*7,10+3*cos(j));o.scale.set(.072,.053,.17);o.rotation.y=j+t*5
+   })
+ }
+}
+
 export function buildManor(map){
  let n=map.n,scene=new T.Scene(),base=group(scene),live=group(scene),anim=[]
  scene.background=vista(n)
@@ -830,13 +1188,18 @@ export function buildManor(map){
  if(map.roof)rooftop(base,live,anim)
  else interior(base,live,map,anim)
  for(let p of map.route.slice(1,-1)){
-   let moving=p.arcane||p.kind==='chest'||['lamp','book','slide','gear','orbit','pot','planet'].includes(p.kind)||['break','blink'].includes(p.trap)
+   let moving=p.lift||p.locked||p.gate||p.ice||p.ward||p.bridge||n===4&&p.i>=15||p.arcane||p.kind==='chest'||['lamp','book','slide','gear','orbit','pot','planet'].includes(p.kind)||['break','blink'].includes(p.trap)
    let root=group(moving?live:base,p.x,p.y,p.z);root.rotation.y=p.a
    if(p.kind==='chest'){
      let front=group(root);front.rotation.y=-PI/2
      chest(front,p,anim)
    }
-   else platform(root,p,n)
+   else if(p.bridge){
+     // The back panel becomes a walkable surface after the hinge reaches horizontal.
+     let cupboard=group(root,-p.width/2,-p.h/2,0)
+     cupboard.rotation.set(0,PI/2,PI/2,'ZXY')
+     platform(cupboard,{...p,kind:'wardrobe',width:p.length,length:p.h,h:p.width},n)
+   }else platform(root,p,n)
    if(p.kind==='orbit'){
      for(let j=0;j<2;j++){
        let ring=circle(live,j?brass:copper,p.x,p.y-.33,p.z,p.width*(.56+.07*j),.024)
@@ -846,7 +1209,16 @@ export function buildManor(map){
    if(p.slick){
      for(let j=-2;j<=2;j++)box(root,0xa0f6ff,j*.286,.031,.05,.028,.012,p.length*.55,null,true).rotation.y=-.32
    }
-   if(moving){if(p.kind!=='chest')batch(root);anim.push(()=>{root.position.set(p.x,p.y,p.z);root.rotation.y=p.a+p.turn;root.visible=p.on
+   if(moving){if(p.kind!=='chest')batch(root);anim.push(time=>{root.position.set(p.x,p.y,p.z);root.rotation.y=p.a+p.turn;root.visible=!!(p.on||p.lift||p.falling||p.bridge)
+     if(p.lift&&p.i===2)root.scale.y=p.y/p.Y
+     if(p.falling){root.position.y-=p.falling**2*5;root.rotation.z=p.falling*1.52}
+     else if(p.bridge){
+       let a=map.quest.bridge<0?0:Math.min(1,(time-map.quest.bridge)/1.8)
+       let angle=PI*.5*(1-a*a)
+       root.rotation.z=angle
+       root.position.z+=p.width*.5*(Math.cos(angle)-1)
+       root.position.y+=p.width*.5*Math.sin(angle)
+     }else root.rotation.z=0
      if(p.trap==='break'&&p.warning)root.position.y+=.041*sin(p.charge*81)*p.charge
      if(p.trap==='blink'||p.trap==='break')root.scale.y=p.recover?.06+.94*p.cooling:1})}
    if(p.trap||p.arcane){
@@ -868,13 +1240,18 @@ export function buildManor(map){
        })
      }
    }
-   if(n===4&&p.kind==='beam'&&p.i<15){
+   if(n===4&&p.kind==='beam'&&p.i<15&&!p.locked&&!p.ward){
      for(let s of [-1,1])line(base,honey,[p.x+s*cos(p.a)*1.13,p.y-.3,p.z-s*sin(p.a)*1.13],[p.x+s*cos(p.a)*1.13,map.y,p.z-s*sin(p.a)*1.13],.038)
    }
    if(n===2&&p.i===9){
      let g=group(live,p.x,p.y+1,p.z);bottle(g,0,0,0,0x62ff91,1.25);halo(g,0x60ff84,0,.4,0,2)
      anim.push((t,h)=>{g.visible=h.last<9;g.position.y=p.y+.58+.17*sin(3*t)})
    }
+ }
+ if(map.quest){
+   const props=group(live)
+   adventure(map,props,anim,sun)
+   combineProps(props,anim)
  }
  const candles=[]
  base.traverse(o=>{if(o.isSprite&&o.material.color.getHex()===0xff8528)candles.push(o)})
