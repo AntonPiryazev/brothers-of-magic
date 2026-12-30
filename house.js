@@ -1,4 +1,4 @@
-import {paintScene} from './canvas.js'
+import {paintScene} from './canvas.js?v=2'
 import * as T from './three.js'
 import {room,spawn,move,inside,boom,clamp,names,step} from './climb.js'
 import {buildManor} from './manor.js'
