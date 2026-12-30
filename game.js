@@ -1,5 +1,7 @@
+import {house} from './house.js'
+let john
 import * as T from './three.js'
-const $=s=>document.querySelector(s),canvas=$('canvas'),rend=canvas.getContext('webgl2',{antialias:true})?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3
+const $=s=>document.querySelector(s),canvas=$('canvas'),rend=(canvas.getContext('webgl2',{antialias:true})||canvas.getContext('webgl',{antialias:true}))?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3
 function resize(){cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:54;cam.updateProjectionMatrix();rend.setPixelRatio(Math.min(devicePixelRatio,1.6));rend.setSize(innerWidth,innerHeight)}
 onresize=resize;resize()
 function texture(fn,w=256,h=w){let c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
@@ -85,8 +87,21 @@ $('#life').innerHTML=Array.from({length:5},(_,i)=>'<svg viewBox="0 0 24 22"><pat
 }
 function say(s){$('#toast').textContent=s;expire=time+2.2}
 function reset(n){
+john?.dispose();john=null;buffer=0
+if(rend.shadowMap){rend.shadowMap.enabled=!n;rend.shadowMap.type=T.PCFSoftShadowMap}
+document.body.classList.toggle('john',!n)
+cam.rotation.set(0,0,0,'XYZ');resize()
 if(world){world.traverse(v=>{if(v.isInstancedMesh)v.dispose()});scene.remove(world)}
 world=group(scene);build=group(world);level=n;time=0;life=5;enemyHP=n?10:6;mode='run';platforms=[];traps=[];shots=[];cp=0;cool=walk=0;casting=false;keys={};joy=[0,0]
+if(!n){
+ hero=wizard();boss=wizard(true)
+ john=house({cam,rend,hero,boss,canvas,tone:beep,
+ sound:()=>enabled&&!!ctx&&!dlg.open&&!document.hidden,
+ show:(hp,roof,enemy)=>{life=hp;mode=roof?'boss':'run';enemyHP=enemy;updateHUD()},
+ spell:(p,bad)=>{let m=group(p),c=bad?red:cyan;gem(m,c,0,0,0,.205);aura(m,c,0,0,0,1.2);return m},
+ finish:()=>modal('Дом Джона пройден','Джон победил Дрызда. Раненый помощник Пожирателя успел перелететь на соседнюю крышу. Погоню продолжит Фред.','Играть за Фреда',()=>reset(1))})
+ return
+}
 let route=n?[0,1,3,.6,-2,-3,0,2.6,1,-1.5]:[0,0,-2.3,-3,0,2.6,1,-2,-2.5,0]
 for(let i=0;i<10;i++){
 let x=route[i],z=i?-5.25-(i-1)*4.65:0,y=i*(n?-.91:.91),w=i===5?4.6:3.65
@@ -172,7 +187,7 @@ keys={};casting=false;joy=[0,0];$('#stick').style.transform=''
 $('#headline').textContent=title;$('#story').textContent=msg;$('#go').textContent=button;$('#retry').hidden=!!action
 $('#go').onclick=()=>{dlg.close();action?.()};dlg.showModal()}
 dlg.oncancel=e=>{e.preventDefault();if(!$('#retry').hidden)dlg.close()}
-$('#pause').onclick=()=>modal('Пауза','Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
+$('#pause').onclick=()=>modal('Пауза',!level?'Поднимись по мебели вдоль стен. Красная вспышка предупреждает о ловушке. F или ✦ замораживает её. Поверни камеру пальцем, мышью с зажатой кнопкой или клавишами Q и E. После потери всех сердец ты вернёшься к началу этажа.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
 $('#retry').onclick=()=>{dlg.close();reset(level)}
 $('#sound').onclick=()=>{enabled=!enabled;$('#waves').setAttribute('d',enabled?'M15 8Q19 12 15 16M18 5Q25 12 18 19':'M16 9L22 15M22 9L16 15');beep(540,830)}
 function init(){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume()}
@@ -191,6 +206,12 @@ reset(0)
 let prev=performance.now(),height=0
 function frame(t){
 let d=Math.min(.09,(t-prev)/1000);prev=t
+if(john){
+ const input={x:joy[0]+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),
+ z:joy[1]+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),
+ jump:buffer>0,turn:(keys.KeyQ?1:0)-(keys.KeyE?1:0),fire:keys.KeyF||casting}
+ buffer=0;john.frame(d,input,dlg.open);requestAnimationFrame(frame);return
+}
 if(!dlg.open){for(let left=d;left>0&&!dlg.open;left-=.008)tick(Math.min(.008,left))}
 let p=hero.position,battle=cp===10
 height+=(platforms[last].y+Math.max(0,p.y-platforms[last].y)*.36-height)*(1-Math.exp(-d*9))
@@ -277,3 +298,4 @@ for(let i=0;i<68;i++)star(w*(.5+.49*sin(i*983)),h*(.5+.46*cos(i*63+time*.13)),1+
 figure(hero,false)}
 return {render,setPixelRatio(){},setSize(a,b){canvas.width=w=a;canvas.height=h=b}}
 }
+
