@@ -4,7 +4,7 @@ import {modes,bossHealth,fredStep,volley} from './difficulty.js?v=8'
 import {journey,save} from './journey.js?v=9'
 let rank=modes[1],sequence=0,warning=false
 let bossSpell=-10,bossHit=-10
-import {companion} from './spark.js?v=9'
+import {companion} from './spark.js?v=10'
 import {house} from './house.js?v=9'
 import {developer} from './developer.js?v=8'
 let john,castTap=false

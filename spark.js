@@ -1,6 +1,6 @@
 import {Vector3} from './three.js'
-import {lessons,Training,message,line,events,optionalLesson} from './lessons.js?v=9'
-import {narrator} from './sparkVoice.js?v=9'
+import {lessons,Training,message,line,events,optionalLesson,pausesGame} from './lessons.js?v=10'
+import {narrator} from './sparkVoice.js?v=10'
 import {ember} from './ember.js?v=9'
 
 const $=s=>document.querySelector(s)
@@ -54,6 +54,14 @@ export function companion(api){
    if(key==='seal')return (tutor.m?.quest?.seal||api.seal()).map(k=>k+1).join(' ')
    return lessons[key]?.[2]
  }
+ function lessonKeys(key,highlight=false){
+   if(key!=='walk')return keys(inputs(key),highlight)
+   const pair=(control,label)=>{
+     const cap=mobile.matches?keys(control,highlight):'<kbd>'+(control==='move'?'WASD':'пробел')+'</kbd>'
+     return '<span>'+cap+' — '+label+'</span>'
+   }
+   return pair('move','движение,')+pair('jump','прыжок.')
+ }
  function hide(now=false){
    if(!version&&(!now||el.hidden))return
    clearKeys();path.setAttribute('hidden','')
@@ -77,7 +85,7 @@ export function companion(api){
    $('#spTopic').textContent=full?lessons[msg.key][0]:''
    $('#spLine').textContent=msg.text
    clearKeys()
-   $('#spKeys').innerHTML=keys(full?inputs(msg.key):msg.keys,true)
+   $('#spKeys').innerHTML=full?lessonKeys(msg.key,true):keys(msg.keys,true)
    ok.hidden=!full
    document.body.classList.add('guided')
    voice.speak(msg.clip,msg.text)
@@ -110,7 +118,7 @@ export function companion(api){
    const list=$('#spList'),review=$('#spReview')
    list.replaceChildren();review.replaceChildren()
    const ids=[...tutor.seen]
-   if(tutor.m)for(const id of taught.slice(0,tutor.m.n+1))if(!ids.includes(id))ids.push(id)
+   if(tutor.m)for(const id of taught.slice(0,tutor.m.n+1))if(id!=='ice'&&!ids.includes(id))ids.push(id)
    if(!ids.length)review.textContent='Здесь появятся пройденные уроки.'
    for(const id of ids){
      const b=document.createElement('button')
@@ -118,7 +126,7 @@ export function companion(api){
      b.onclick=()=>{
        for(const item of list.children)item.setAttribute('aria-pressed',String(item===b))
        const entry=message(id,true)
-       review.innerHTML='<div>'+entry.text+'</div><div class="spActions">'+keys(inputs(id))+'</div>'
+       review.innerHTML='<div>'+entry.text+'</div><div class="spActions">'+lessonKeys(id)+'</div>'
        review.scrollIntoView({block:'nearest'});voice.speak(id,entry.text)
      }
      list.append(b)
@@ -159,7 +167,7 @@ export function companion(api){
    tutor.bind(m,h);notice=null;forced=null;reminder=null
    playedAt=-5
    origin={x:h.x,z:h.z};hide(true)
-   if(extra()&&m.n&&m.n<4&&!tutor.seen.has(taught[m.n]))
+   if(extra()&&m.n&&m.n<4&&!tutor.seen.has(taught[m.n])&&!tutor.observed.has(taught[m.n]))
      tell({key:'unlock',tone:'magic',text:'Новая магия · '+lessons[taught[m.n]][0],keys:String(m.n+1)},2.3)
  }
  function action(k){
@@ -174,7 +182,7 @@ export function companion(api){
      if(m.quest.keys===m.quest.seal.length)done('seal')
    }else if(id===1&&m.route[m.quest.focus]?.ice){
      tutor.seen.add('pool')
-     if(tutor.seen.has('ice'))tutor.complete('ice')
+     if(tutor.observed.has('ice'))tutor.complete('ice')
      done('pool')
    }
    else done(taught[id])
@@ -212,7 +220,7 @@ export function companion(api){
          tutor.seen.add(fresh);save()
          tell(message(fresh,true),4.3,2)
        }
-     }else{
+     }else if(pausesGame(fresh)){
        teach(fresh);return
      }
    }
@@ -225,7 +233,7 @@ export function companion(api){
    }
    else if(next&&(pending||extra()||next.key.startsWith('seal'))&&(!msg||msg.priority<2))msg=next
    if(!urgent&&extra()&&tutor.failures>=3&&h.ground&&(!next||next.key==='dash')&&(msg?.priority??0)<3)msg=tutor.extra()
-   if(!msg&&pending&&(pending!=='secret'||h.ground?.bonus===2))msg=message(pending)
+   if(!msg&&pending)msg=message(pending)
    if(!msg&&extra()){
      const hint=tutor.extra()
      if(hint){
@@ -251,9 +259,12 @@ export function companion(api){
      const landed=tutor.observe(flight)
      if(landed==='success'){
        if(notice&&optionalLesson(notice.key))notice=null
-       if(!tutor.m.n&&h.last===1&&pending?.key!=='jump')done('jump')
-       if(pending&&h.last>pending.at){
-         if(['jump','run','potion','break','blink','slick','wind'].includes(pending.key))done(pending.key)
+       const crossing=tutor.crossing
+       if(crossing&&h.last>crossing.at){
+         tutor.crossing=null
+         done(crossing.key)
+       }else if(pending&&h.last>pending.at){
+         if(pending.key==='potion')done('potion')
          else tutor.pending=null
        }else if(extra()&&!tutor.rank&&h.last%5===0)praise(true)
      }

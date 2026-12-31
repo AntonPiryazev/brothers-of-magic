@@ -1,4 +1,4 @@
-import {takes} from './sparkVoice.js?v=9'
+import {takes} from './sparkVoice.js?v=10'
 
 // Controls inside one group are held together. A space separates ordered steps.
 export const lessons={
@@ -41,6 +41,10 @@ const spells=['lift','ice','dash','shield']
 // These variants all use the previously introduced wait-or-disarm mechanic.
 const variants=new Set(['broom','door','fall','fire','fly','flask','acid','steam','swing','wall','ray','bite'])
 export const optionalLesson=key=>variants.has(key)
+// Only these introductions may stop the clock. Short cues share some of
+// the old IDs with retired dialogs, so their text and controls stay intact.
+const pauses=new Set(['walk','lift','spell','book','valve','pool','potion','dash','shield','orbit','seal'])
+export const pausesGame=key=>pauses.has(key)
 export const events=['bridge','vortex','flood','stars','storm']
 export function message(key,full=false){
  const [,short,keys,tone]=lessons[key]
@@ -57,24 +61,34 @@ const variations=[
 export class Training {
  constructor(saved={}){
    const valid=arr=>Array.isArray(arr)?arr.filter(k=>Object.hasOwn(lessons,k)):[]
-   this.seen=new Set(valid(saved.seen))
+   this.seen=new Set(valid(saved.seen).filter(k=>pausesGame(k)||optionalLesson(k)))
+   this.observed=new Set([...valid(saved.observed),...valid(saved.seen)].filter(k=>!pausesGame(k)&&!optionalLesson(k)))
    this.done=new Set(valid(saved.done))
    this.misses=new Map()
    const task=saved.practice
-   if(task&&this.seen.has(task.key)&&!this.done.has(task.key)&&Number.isInteger(task.at))
+   if(task&&pausesGame(task.key)&&this.seen.has(task.key)&&!this.done.has(task.key)&&Number.isInteger(task.at))
      this.practice=task
  }
- get state(){return {seen:[...this.seen],done:[...this.done],...(this.practice?{practice:this.practice}:{})}}
+ get state(){return {seen:[...this.seen],done:[...this.done],observed:[...this.observed],...(this.practice?{practice:this.practice}:{})}}
  bind(m,h){
    this.m=m;this.h=h;this.attempt=null;this.pending=null;this.lastGround=h.ground
-   this.shown=new Set();this.presentedAt=null
+   this.shown=new Set();this.presentedAt=null;this.crossing=null
    if(this.practice?.floor===m.n&&this.practice.rank===m.mode.id)this.pending=this.practice
  }
  get target(){return this.m.route[this.h.last+1]}
  get spot(){return this.m.n+'-'+(this.h.last+1)}
  get failures(){return this.misses.get(this.spot)||0}
  get rank(){return this.m?.mode.id??1}
+ // Keep first-success reactions independent of dialogs and reminders.
+ watch(key){
+   if(this.observed.has(key))return
+   this.observed.add(key)
+   this.presentedAt=this.spot
+   if(['jump','run','break','blink','slick','wind'].includes(key))
+     this.crossing={key,at:this.h.last}
+ }
  acknowledge(key){
+   if(!pausesGame(key))return
    this.seen.add(key)
    this.presentedAt=this.spot
    this.practice=this.pending={key,at:this.h.last,floor:this.m.n,rank:this.rank}
@@ -83,7 +97,7 @@ export class Training {
    const first=!this.done.has(key)
    if(this.pending?.key===key)this.pending=null
    if(this.practice?.key===key)this.practice=null
-   if(!this.seen.has(key))return false
+   if(!this.seen.has(key)&&!this.observed.has(key))return false
    this.done.add(key)
    return first
  }
@@ -117,13 +131,13 @@ export class Training {
  lesson(extras=true){
    const {m,h,target:p}=this,q=m.quest,g=h.ground,i=g?.i
    if(!g)return
-   const fresh=k=>k&&!this.seen.has(k)
-   if(m.roof)return fresh('boss')?'boss':null
-   if(g.bonus===2)return fresh('secret')&&!q.s?'secret':null
+   const fresh=k=>k&&!this.seen.has(k)&&!this.observed.has(k)
+   if(m.roof)return this.watch('boss')
+   if(g.bonus===2)return !q.s?this.watch('secret'):undefined
    if(!p||i===undefined)return
    if(!m.n&&!i){
      if(fresh('walk'))return 'walk'
-     if(fresh('jump')&&Math.hypot(p.x-h.x,p.z-h.z)<4.42)return 'jump'
+     if(fresh('jump')&&Math.hypot(p.x-h.x,p.z-h.z)<4.42)return this.watch('jump')
    }
    // No two consecutive popups on one landing. A newly unlocked gate is an exception.
    const task=m.n===1?'book':'valve'
@@ -134,17 +148,18 @@ export class Training {
 
    if(p.ice&&fresh('pool')&&p.frozen<=h.time&&q.done.includes(6))return 'pool'
    if(this.presentedAt===this.spot)return
-   if(m.n===0&&i===2&&fresh('run'))return 'run'
-   if(m.n===0&&i===5&&fresh('camera'))return 'camera'
+   if(m.n===0&&i===2&&fresh('run'))return this.watch('run')
+   if(m.n===0&&i===5&&fresh('camera'))return this.watch('camera')
    if(m.n===2&&i===9&&fresh('potion'))return 'potion'
    if(p.long&&fresh('dash'))return 'dash'
    if(m.n>=3&&(p.ward||['ray','magic'].includes(p.trap))&&fresh('shield'))return 'shield'
-   if(m.n===1&&['slide','book','lamp'].includes(p.kind)&&(!p.gate||q.done.includes(i))&&fresh('ice'))return 'ice'
-   if(p.slick&&!p.ice&&fresh('slick'))return 'slick'
+   if(m.n===1&&['slide','book','lamp'].includes(p.kind)&&(!p.gate||q.done.includes(i))&&fresh('ice'))return this.watch('ice')
+   if(p.slick&&!p.ice&&fresh('slick'))return this.watch('slick')
    if(p.trap&&p.trap!=='break'&&fresh('spell')&&!p.gate&&!p.lift&&!p.ice)return 'spell'
    const risk=hazard(p.trap)
-   if(optionalLesson(risk)&&(!extras||this.rank>=2))return
-   if(fresh(risk)&&lessons[risk]&&p.silenced<=h.time)return risk
+   if(!fresh(risk)||!lessons[risk]||p.silenced>h.time)return
+   if(optionalLesson(risk))return extras&&this.rank<2?risk:undefined
+   this.watch(risk)
  }
  essential(){
    const {m,h,target:p}=this,g=h.ground,i=g?.i,q=m.quest,t=h.time
