@@ -1,0 +1,68 @@
+#journey,#journey *{touch-action:pan-y}
+#journey{position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;margin:0;padding:0;border:none;box-shadow:none;border-radius:0;background:#13133a url(valley.webp) center/cover no-repeat;overflow:auto;overscroll-behavior:contain}
+#journey::backdrop{background:#121532;backdrop-filter:none}
+#journey section{display:grid;place-items:center;min-height:100%;padding:20px 2vw;background:radial-gradient(ellipse,#0c103255,transparent 71%);animation:pageIn .38s ease-out}
+#journey:has(#choose) section{background:linear-gradient(#0c0b27a3,#090c2899,#0d092fc7)}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}}
+#journey h1{font:bold clamp(28px,4vw,54px)/1 Georgia,serif;color:#fff4ca;text-shadow:0 3px #64341d,0 6px 14px #120322;letter-spacing:-.02em;margin:0}
+#journey .brand h1{font-size:clamp(68px,min(10vw,16vh),142px);line-height:.86;letter-spacing:-.05em;background:linear-gradient(#fffbe4 8%,#ffd173 44%,#fff5ce 62%,#ffc564 95%);color:transparent;background-clip:text;text-shadow:none;filter:drop-shadow(0 3px 0 #864313) drop-shadow(0 6px 5px #09001e);padding:.06em .1em .13em}
+.brand{display:grid;justify-items:center;gap:12px}
+.filigree{font:28px Georgia;color:#ffdd85;text-shadow:0 0 14px gold;display:flex;align-items:center;gap:12px}
+.filigree:before,.filigree:after{content:'';width:110px;height:1px;background:linear-gradient(90deg,transparent,#ffe499)}
+.filigree:after{transform:rotate(180deg)}
+#journey button{height:auto;min-height:46px;padding:12px 30px;margin:0;background:linear-gradient(#42305f,#1a1135);font:bold 19px Georgia;border-radius:14px;box-shadow:inset 0 0 0 3px #341942,0 5px 12px #08041d91;transition:transform .19s,filter .19s,box-shadow .19s}
+#journey .brand button{min-width:min(242px,87vw)}
+#journey button.sun{background:linear-gradient(#fff5b4,#f3b956 73%,#d48d39);box-shadow:0 5px 14px #100521a1,inset 0 0 0 2px #b77630;color:#411e1a;border-color:#ffe8a3}
+#journey button:focus-visible{outline:2px solid white;outline-offset:3px}
+#savePlace,#rankWarning{font:16px/1.26 Georgia;text-shadow:0 1px 5px #000,0 1px 2px #000;color:white}
+#savePlace{background:#121039c2;padding:6px 13px;border-radius:12px}
+#choose{width:min(1080px,96vw)}
+#ranks{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,1.55vw,24px);margin:clamp(20px,5vh,58px) auto clamp(18px,4vh,46px)}
+#journey .rank{display:flex;flex-direction:column;align-items:center;position:relative;gap:10px;padding:23px 15px 20px;min-width:0;border-radius:50% 50% 16px 16px / 24px 24px 16px 16px;color:var(--shine);border:1px solid var(--shine);background:radial-gradient(ellipse at 50% 20%,var(--hue),#13132e 84%);box-shadow:inset 0 0 22px #090c24,0 7px 17px #03031b9c}
+#journey .rank:before{content:'';position:absolute;inset:5px;border:1px solid currentColor;opacity:.44;border-radius:inherit;pointer-events:none}
+#journey .rank[aria-pressed=true]{transform:translateY(-7px);box-shadow:0 0 0 2px #ffe599,0 0 26px var(--hue),inset 0 0 30px var(--hue);border-color:#fff6d8}
+.rank[aria-pressed=true]:after{content:'✓';position:absolute;bottom:-12px;border-radius:50%;background:#ffdf92;color:#3b2016;font:bold 17px/24px Arial;width:24px}
+.rank svg{width:clamp(78px,8vw,118px);height:auto;aspect-ratio:1;filter:drop-shadow(0 0 9px currentColor)}
+.rankTag{font:700 clamp(10px,.87vw,13px) Arial;text-transform:uppercase;letter-spacing:.1em}
+.rank strong{font-size:clamp(21px,2.1vw,32px);color:#fff3d4;text-shadow:0 2px 6px #18052d}
+.rank .copy{color:#f4efff;font:clamp(14px,1.13vw,17px)/1.4 Arial;text-wrap:balance;flex:1}
+.pips,.hearts{font:16px Georgia;letter-spacing:4px}
+.pips span{opacity:.52}
+.hearts{font-size:20px}
+.choices{display:flex;justify-content:center;gap:14px}
+#rankWarning:not(:empty){margin:0 auto 15px;max-width:620px}
+@media(hover:hover){#journey button:hover{filter:brightness(1.25);transform:translateY(-4px)}}
+@media(max-width:720px) and (orientation:portrait){
+ #journey{background-position:72% center}
+ #journey section{background:#0b0b3247}
+ #ranks{grid-template-columns:1fr 1fr;gap:16px 10px;margin:20px auto}
+ #journey .rank{padding:15px 9px 13px;gap:4px}
+ .rank .copy{font-size:13px;line-height:1.26}
+ .rank svg{width:clamp(45px,9vh,74px)}
+ .hearts{font-size:15px}.pips{font-size:13px}
+ #journey button{font-size:16px;padding:10px 18px}
+ #rankWarning{font-size:14px}
+ .rankTag{letter-spacing:.04em}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #journey section{padding-block:10px}
+ #journey h1{font-size:25px}
+ #journey .brand h1{font-size:min(18vh,90px)}
+ .brand{gap:5px}.filigree{font-size:18px}
+ #ranks{margin:14px auto 16px;gap:9px}
+ #journey .rank{gap:3px;padding:14px 9px 9px}
+ .rank svg{width:min(12vh,62px)}
+ .rank strong{font-size:18px}
+ .rank .copy{font-size:12px;line-height:1.18}
+ .pips,.hearts{font-size:12px}
+ #journey button{font-size:15px;min-height:36px;padding:8px 18px}
+ .rankTag{font-size:9px;letter-spacing:0}
+ #rankWarning:not(:empty){font-size:13px;margin-bottom:5px}
+}
+#currentRank{color:#ffe49e;font:16px Georgia;margin:8px 0}
+#life svg{flex-shrink:0}
+@media(max-width:380px){#life svg{width:14px}}
+@media(prefers-reduced-motion:reduce){#journey section{animation:none}#journey button{transition:none}}
+
+#cue{max-width:94vw;text-align:center}
+#currentRank,dialog p{touch-action:pan-y}

@@ -976,7 +976,7 @@ function adventure(map,live,anim,sun){
      box(vat,0x79ec47,0,0,0,p.w,.066,p.d,null,true)
      for(let s of [-1,1])beam(vat,brass,0,0,s*p.d/2,p.w,.09,.08)
      let sheet=box(vat,ice,0,.06,0,p.w,.055,p.d,null,true)
-     anim.push(t=>sheet.scale.x=p.w*sat((4.4-p.frozen+t)*5)*sat((p.frozen-t)*4))
+     anim.push(t=>sheet.scale.x=p.w*sat((4.4*map.mode.duration-p.frozen+t)*5)*sat((p.frozen-t)*4))
    }
    if(q.tasks.includes(p.i)||n===3&&p.i===9||n===4&&p.i===12){
      let mark=group(live)
@@ -990,9 +990,9 @@ function adventure(map,live,anim,sun){
        let orbit=group(mark);orbit.rotation.x=k*.86
        circle(orbit,gold,0,0,0,.52,.045,false);jewel(orbit,[amber,ice,rose][k],.52,0,0,.114)
      }
-     halo(mark,amber,0,0,0,1.88);batch(mark)
+     halo(mark,amber,0,0,0,map.mode.id?1.88:3.26);batch(mark)
      anim.push(t=>{
-       mark.visible=!(q.done.includes(p.i)||q.aligned||q.keys===3)
+       mark.visible=!(q.done.includes(p.i)||q.aligned||q.keys===q.seal.length)
        mark.position.set(p.x-.62*sin(p.a),p.y+1.09+.13*sin(3*t),p.z-.62*cos(p.a))
        if(n===2){mark.rotation.y=p.a+PI/2;mark.rotation.z=t*.64}
        else mark.rotation.y=t
@@ -1027,7 +1027,7 @@ function adventure(map,live,anim,sun){
 }
 function scenery(map,live,anim,sun){
  const {quest:q,n,route:r,y:H}=map
- const elapsed=t=>q.event<0?-1:q.scene?(q.scene-.72)*4.35:t-q.event+1.23
+ const elapsed=t=>q.event<0?-1:q.scene?(q.scene-.72)*4.35:(t-q.event)*map.mode.event+1.23
  const sat=x=>Math.min(1,Math.max(0,x))
  const angry=()=>q.event>=0&&!q.aligned
  if(n<=1||n===4){
@@ -1081,13 +1081,13 @@ function scenery(map,live,anim,sun){
      }
    }
    const b=r[12]
-   for(let j=0;j<6;j++){
+   for(let j=0;j<[4,6,8,10][map.mode.id];j++){
      let g=group(live);book(g,0,0,0,.64,.48,.13,j);batch(g)
-     anim.push(t=>{let u=t-q.bridge-.83-j*.078;g.visible=q.bridge>=0&&u>0&&u<2
+     anim.push(t=>{let u=(t-q.bridge)*map.mode.event-.83-j*.078;g.visible=q.bridge>=0&&u>0&&u<2
        g.position.set(b.x-u*(1+j*.31),b.y+1.6+u*2-5*u*u,b.z+sin(j)*u*2);g.rotation.set(u*j,1,u*2)})
    }
    swarm(live,64,'spark',cream,anim,(o,j,t,h,c)=>{
-     let u=t-q.bridge-1.77;c.visible=q.bridge>=0&&u>0&&u<1.3
+     let u=(t-q.bridge)*map.mode.event-1.77;c.visible=q.bridge>=0&&u>0&&u<1.3
      o.position.set(b.x+sin(j*3.4)*u*2,b.y+u*(1+j%4)*.43,b.z+cos(j)*u*2)
      o.scale.setScalar(.095*(1.3-u))
    })
@@ -1107,7 +1107,7 @@ function scenery(map,live,anim,sun){
      star.rotation.y=-PI/2;crest(star,0,0,.71,light[1]);batch(star)
      anim.push(t=>star.scale.setScalar(.51+.49*sin(j+t)))
    }
-   for(let k=0;k<3;k++)swarm(live,41,'paper',[cream,0xb14b54,0x77ffd3][k],anim,(o,j,t,h,c)=>{
+   for(let k=0;k<3;k++)swarm(live,[28,41,46,52][map.mode.id],'paper',[cream,0xb14b54,0x77ffd3][k],anim,(o,j,t,h,c)=>{
      let v=elapsed(t);c.visible=v>0
      let u=(v*.12+j*.618)%1,a=j*2.4+v*(1.65-k*.18),d=(1.34+5.68*u)*sat(v)
      o.position.set(sin(a)*d,u*(H-1),cos(a)*d)
@@ -1146,7 +1146,7 @@ function scenery(map,live,anim,sun){
    const bolt=group(live,0,5.1,-1.7)
    for(let j=0;j<13;j++)line(bolt,light[3],[.56*sin(j*2.3),j,0],[.56*sin((j+1)*2.3),j+1,0],.065)
    batch(bolt)
-   anim.push(t=>{bolt.visible=angry()&&(!q.scene||q.scene>.74)&&t%1.73<.36;bolt.rotation.y=t*4;sun.intensity=bolt.visible?3.1:1.75})
+   anim.push(t=>{bolt.visible=angry()&&(!q.scene||q.scene>.74)&&(t*map.mode.event)%1.73<.36;bolt.rotation.y=t*4;sun.intensity=bolt.visible?3.1:1.75})
    swarm(live,48,'spark',0xaffeef,anim,(o,j,t)=>{
      let f=(t*.24-j*.002+1)%1;o.position.set((f-.5)*34,18-5*f,-14.5);o.scale.setScalar(.192*(1-j/49))
    })
@@ -1167,8 +1167,8 @@ function scenery(map,live,anim,sun){
      let beamlet=beam(live,wood,0,0,0,5,.34,.52)
      anim.push(t=>{let a=elapsed(t)-j*2.53;beamlet.position.set(9-j*3,H-.69-4*Math.max(a,0)**2,8.35);beamlet.rotation.z=.73*Math.max(a,0);beamlet.visible=a<3})
    }
-   swarm(live,145,'wood',0xc39265,anim,(o,j,t,h,c)=>{
-     c.visible=q.event>=0;let a=(t*.56+j*.19)%1;o.position.set(11*sin(j*2.4)+a*2,H-a*7,10+3*cos(j));o.scale.set(.072,.053,.17);o.rotation.y=j+t*5
+   swarm(live,[90,145,167,188][map.mode.id],'wood',0xc39265,anim,(o,j,t,h,c)=>{
+     c.visible=q.event>=0;let a=(t*map.mode.event*.56+j*.19)%1;o.position.set(11*sin(j*2.4)+a*2,H-a*7,10+3*cos(j));o.scale.set(.072,.053,.17);o.rotation.y=j+t*5
    })
  }
 }
@@ -1192,8 +1192,13 @@ export function buildManor(map){
  if(n>=4)anim.push(t=>sun.intensity=1.6+(t%6.73<.14||t%6.73>.29&&t%6.73<.37?3.5:0))
  if(map.roof)rooftop(base,live,anim)
  else interior(base,live,map,anim)
+ for(const b of map.helpers||[]){
+   const foot=group(base,b.x,b.y,b.z)
+   platform(foot,{...b,i:2},n)
+   circle(foot,gold,0,.026,0,.46,.028)
+ }
  for(let p of map.route.slice(1,-1)){
-   let moving=p.lift||p.locked||p.gate||p.ice||p.ward||p.bridge||n===4&&p.i>=15||p.arcane||p.kind==='chest'||['lamp','book','slide','gear','orbit','pot','planet'].includes(p.kind)||['break','blink'].includes(p.trap)
+   let moving=p.drift||p.lift||p.locked||p.gate||p.ice||p.ward||p.bridge||n===4&&p.i>=15||p.arcane||p.kind==='chest'||['lamp','book','slide','gear','orbit','pot','planet'].includes(p.kind)||['break','blink'].includes(p.trap)
    let root=group(moving?live:base,p.x,p.y,p.z);root.rotation.y=p.a
    if(p.kind==='chest'){
      let front=group(root);front.rotation.y=-PI/2
@@ -1218,7 +1223,7 @@ export function buildManor(map){
      if(p.lift&&p.i===2)root.scale.y=p.y/p.Y
      if(p.falling){root.position.y-=p.falling**2*5;root.rotation.z=p.falling*1.52}
      else if(p.bridge){
-       let a=map.quest.bridge<0?0:Math.min(1,(time-map.quest.bridge)/1.8)
+       let a=map.quest.bridge<0?0:Math.min(1,(time-map.quest.bridge)*map.mode.event/1.8)
        let angle=PI*.5*(1-a*a)
        root.rotation.z=angle
        root.position.z+=p.width*.5*(Math.cos(angle)-1)

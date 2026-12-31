@@ -1,3 +1,5 @@
+import {modes,rests,snapshot,recover} from './difficulty.js'
+const profile=modes[Number(process.env.RANK??1)]
 import {prepare,interact,turnPlanet,castPower,repel,ready} from './quest.js'
 import {room,move,spawn,step,range,inside,animate,boom,danger,targetFor,activate} from './climb.js'
 import assert from 'node:assert/strict'
@@ -6,20 +8,20 @@ const {hypot}=Math
 // teleports or per-jump respawns. Keep the successful input sequence.
 
 function trial(n,phase=0,secret=false){
- let m=prepare(room(n)),h=spawn(m),inputs=[]
+ let m=prepare(room(n,profile)),h=spawn(m),inputs=[]
  h.time=phase
  const stop=(M,i)=>i>20?M.quest.branch[i-21]:M.route[i]
  const order=secret?[1,2,3,4,21,22,21,4,5]:Array.from({length:20},(_,i)=>i+1)
  let from=0
  for(let i of order){
  let best,base=stop(m,from)
- for(let wait of [0,32,62,88,117,166,224,279,356,428]){
- if(n===4&&i===13&&wait<270)continue
+ for(let wait of [0,32,62,88,117,166,224,279,356,428,12,46,74,103,141,188,253,314,381,478]){
+ if(n===4&&i===13)wait=Math.max(wait,profile.id===3?460:270)
  if(wait>120&&base.trap==='break')break
- for(let edge of [.14,.025,-.09,.32,.5]){
+ for(let edge of [.14,.025,-.09,.32,.5,-.14]){
  let M=structuredClone(m),H={...h,ground:stop(M,from)},p=stop(M,i),a=H.ground,bad=false,hit=false,jumped=false,finished=false,path=[],cast=null
  let events=(e)=>{if(e==='flood'||e==='hit'||e==='fall')hit=true;if(e==='exit')finished=true}
- for(let j=0;j<620;j++){
+ for(let j=0;j<960;j++){
    let x=p.x,z=p.z
    if(i===20){x=-11.75;z=12}
    else if(!jumped&&i<20){let b=structuredClone(p);animate(b,H.time+.73,false);x=b.x;z=b.z}
@@ -29,17 +31,21 @@ function trial(n,phase=0,secret=false){
    if(task==='scroll')task=null
    if(task==='orbit')for(let k=0;k<3;k++)while(M.quest.planets[k])turnPlanet(M.quest,k)
    if(!j&&p.lift&&p.raised==null)actions.push(0)
-   if(!j&&p.ice)actions.push(1)
+   if(!j&&(p.ice||profile.id>1&&task&&p.trap&&n===1))actions.push(1)
    if(!j&&(p.ward||p.trap==='magic'||(n===4&&p.trap==='fire')))actions.push(3)
-   if(n===4&&i===13&&[0,61,236].includes(j))actions.push([0,1,3][[0,61,236].indexOf(j)])
+   if(n===4&&i===13){
+     const key=M.quest.seal[M.quest.keys]
+     if(key!=null&&ready(M,H,key))actions.push(key)
+   }
    if(p.long&&jumped&&!H.ground&&!M.quest.spent&&H.vy<4.8)actions.push(2)
    for(let k of actions)castPower(M,H,k,dx,dz)
    let fire=j===0&&from!==22&&(!!task||!!targetFor(M,H))
    if(j===0&&fire&&!task)cast=targetFor(M,H)
    if(j===34&&cast)activate(cast,H.time)
+   if(j===wait&&wait>120&&p.ward&&ready(M,H,3)){castPower(M,H,3);actions.push(3)}
    let jump=false
    if(!jumped&&j>=wait){
-     if((i===1?r<=3.55:!inside(a,H.x+dx*edge,H.z+dz*edge))){jump=true;H.buffer=.15;jumped=true}
+     if((i===1?r<=(profile.id>1?4.12:3.55):!inside(a,H.x+dx*edge,H.z+dz*edge))){jump=true;H.buffer=.15;jumped=true}
    }
    if(jumped&&!finished&&(p.slick||a.bonus)&&r<(p.slick?1.53:.99)){dx=dz=0}
    if(j<wait||finished){dx=dz=0}
@@ -61,11 +67,28 @@ function trial(n,phase=0,secret=false){
  }
  assert(best,'No route found on floor '+(n+1)+' jump '+i)
  from=i;m=best.m;h=best.h;inputs.push(best.path)
+ if(process.argv.includes('--recover')&&!profile.id&&rests[n].includes(i)){
+   const saved=JSON.parse(JSON.stringify(snapshot(m,i)))
+   m=prepare(room(n,profile));h=spawn(m);recover(m,h,saved)
+   for(let j=0;j<20;j++)move(m,h,0,0,step)
+   assert.equal(h.ground,m.route[i],'Lost checkpoint on '+n+' / '+i)
+ }
  }
  console.log('Floor',n+1,'phase',phase,inputs.length,'jumps OK')
  return inputs
 }
 
+if(process.env.RANK){
+ let failures=0, traces=[]
+ for(let n=0;n<5;n++){
+   if(process.env.FLOORS&&!process.env.FLOORS.includes(String(n+1)))continue
+   for(const ph of process.argv.includes('--phases')?[0,.57,1.36,2.4,3.8]:[Number(process.env.PHASE||0)]){
+     try{const path=trial(n,ph,!!process.env.SECRET);if(!ph)traces[n]=path}catch(e){console.error(profile.name,ph,e.message);failures++}
+   }
+ }
+ if(process.env.REPLAY&&!failures)(await import('node:fs')).writeFileSync(process.env.REPLAY,JSON.stringify(traces))
+ process.exit(failures?1:0)
+}
 const replay=Array.from({length:5},(_,i)=>trial(i))
 const detours=Array.from({length:5},(_,n)=>trial(n,0,true))
 if(process.argv.includes('--phases'))for(let i=0;i<5;i++)for(let ph of [.57,1.36,2.4,3.8])trial(i,ph)

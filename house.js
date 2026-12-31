@@ -1,11 +1,12 @@
+import {anchor,rests,snapshot,recover,bossHealth,volley} from './difficulty.js?v=8'
 import {dialogue} from './voices.js'
-import {prepare,castPower,interact} from './quest.js?v=5'
-import {panel} from './hud.js?v=7'
+import {prepare,castPower,interact} from './quest.js?v=8'
+import {panel} from './hud.js?v=8'
 import {trapSound} from './effects.js?v=4'
 import {paintScene} from './canvas.js?v=6'
 import * as T from './three.js'
-import {room,spawn,move,inside,boom,clamp,names,step,targetFor,activate,speed} from './climb.js?v=7'
-import {buildManor} from './manor.js?v=6'
+import {room,spawn,move,inside,boom,clamp,names,step,targetFor,activate,speed} from './climb.js?v=8'
+import {buildManor} from './manor.js?v=8'
 const {sin,cos,hypot,PI}=Math,$=s=>document.querySelector(s),V=T.Vector3
 const delta=(x,y)=>Math.atan2(sin(y-x),cos(y-x))
 // Crossfade two independently looping tracks. Pausing also silences event music.
@@ -28,6 +29,8 @@ function score(index,on,dt){
  if(m.paused&&!m.pending){m.pending=true;m.play().catch(()=>{}).finally(()=>m.pending=false)}
 }
 export function house(api){
+ const rank=api.rank
+ let checkpoint,sequence=0,warning=false
  const {cam,rend,hero,boss,canvas,tone,show,finish,spell}=api
  let map,h,view,yaw=0,pitch=.32,manual=0,dist=5.6,smoothY=0,nextYaw=0,clock=0,expire=0,drag,acc=0,cd=0,shots=[],bossHP=6,enemy=1.6,won=0
  let lesson='',quality=1,wasFire=false,castQueued=false
@@ -61,7 +64,7 @@ export function house(api){
    if(q?.event>=0){
      if(n===0&&q.bridge>=0&&h.time-q.bridge<5)index=4
      if(n===1&&h.last<16)index=9
-     if(n===2&&q.done.length<3)index=6
+     if(n===2&&q.done.length<q.tasks.length)index=6
      if(n===3&&!q.aligned)index=7
      if(n===4)index=8
    }
@@ -79,7 +82,7 @@ export function house(api){
    shake=.26;h.buffer=0;castQueued=false
    effect(['break','fly','flask','ray','junk'][map.n])
    if(!map.n)ui.teach()
-   else say(['','Вихрь! Ищи три книги с печатью','Зелье поднимается! Перекрой все вентили','Верни планеты на орбиты','Балки рушатся! Беги к окну!'][map.n],2.7)
+   else say(['','Вихрь! Ищи книги с печатью','Зелье поднимается! Перекрой все вентили','Верни планеты на орбиты','Балки рушатся! Беги к окну!'][map.n],2.7)
  }
  function effect(trap,at=h){if(api.sound())trapSound(api.audio(),{x:at.x,y:at.y,z:at.z,trap,stage:'strike',hot:true},h)}
  function action(){
@@ -89,8 +92,8 @@ export function house(api){
    if(a==='scroll'){ui.collect('s');ui.journal(map.n)}
    else if(a==='orbit')ui.puzzle()
    else{
-     let k=map.quest.done.length
-     say(a==='book'?(k===3?'Галерея открыта!':'Книги  '+k+' / 3'):(k===3?'Зелье отступает!':'Вентили  '+k+' / 3'),1.8)
+     let k=map.quest.done.length,total=map.quest.tasks.length
+     say(a==='book'?(k===total?'Галерея открыта!':'Книги  '+k+' / '+total):(k===total?'Зелье отступает!':'Вентили  '+k+' / '+total),1.8)
      effect(a==='book'?'turn':'metal');tone(430,800+120*k,.25)
    }
    return true
@@ -104,18 +107,26 @@ export function house(api){
    $('#progress').style.setProperty('--climb',h.last*5+'%')
    $('#progress').hidden=map.roof
  }
- function enter(n){
+ function enter(n,saved){
+   sequence=0;warning=false
+   checkpoint=saved||{floor:anchor(rank,n),stop:0}
    cues={};pace=stride=slip=lastAir=death=0;mark('enter')
    $('#knocked').hidden=true
    view?.dispose()
    voice.stop();scene=0;ui.hide();queue=[];castQueued=wasFire=false;nextStep=nextAmbience=shake=0
-   map=prepare(room(n));view=buildManor(map);tune()
+   map=prepare(room(n,rank));view=buildManor(map);tune()
    view.live.add(hero,boss);boss.visible=map.roof
    hero.scale.setScalar(.835)
    boss.rotation.z=0;boss.scale.setScalar(1.43);boss.position.set(0,0,-6);boss.rotation.y=PI
    h=spawn(map);ui.bind(map,h);hero.rotation.y=0
    yaw=nextYaw=manual=smoothY=0;pitch=map.roof?.46:.36;dist=6
-   cd=0;shots=[];bossHP=6;enemy=1.9;won=0;lesson=''
+   cd=0;shots=[];bossHP=bossHealth(rank,0);enemy=1.9*rank.boss.interval;won=0;lesson=''
+   if(checkpoint.stop){
+     recover(map,h,checkpoint)
+     seen.add(n)
+     aim();yaw=nextYaw;h.dir=yaw;smoothY=h.y
+   }
+   api.save(checkpoint)
    hud();sound()
    say(['Дрызд разрушил лестницу! Разбегись и прыгни на кресло.','Следи за полками. Они мигают перед исчезновением.','Найди зелёное зелье на трубах.','Рассчитай прыжок с вращающегося кольца.','Берегись сундуков и треснувших досок!','Дрызд  ·  Помощник Пожирателя'][n],4.6)
    if(!map.roof)ui.teach()
@@ -129,13 +140,14 @@ export function house(api){
  }
  function damage(fall=false){
    if(death||won||(!fall&&h.immune>0))return
-   h.immune=1.6;tone(174,38,.36);h.life--
+   h.immune=1.6;tone(174,38,.36);h.life=Math.max(0,h.life-(fall?1:rank.damage))
    $('#veil').animate([{boxShadow:'inset 0 0 100px #ff255b'},{boxShadow:'inset 0 0 0 transparent'}],{duration:490})
    mark('hit');voice.play(fall?'land':'hurt',5)
    if(!h.life){
      $('#knocked img+img').hidden=!map.roof
      $('#knocked').lastChild.textContent=map.roof?'Дрызд одолел Джона · Ещё попытка':'Джон упал · Возвращение к началу этажа'
      death=.66;mark('dead');api.resetInput();hud()
+     if(!map.roof)$('#knocked').lastChild.textContent='Возвращение · Этаж '+(checkpoint.floor+1)
      $('#knocked').hidden=false;return
    }
    if(fall)say('Сильный удар при падении',1.25)
@@ -162,10 +174,15 @@ export function house(api){
    if(e==='potion'){mark('pickup');voice.play('wonder',3);return tone(530,1330,.5)}
    if(e==='land'){
      hud();aim()
+     if(rank.id===0&&p.i>checkpoint.stop&&rests[map.n].includes(p.i)){
+       checkpoint=snapshot(map,p.i);api.save(checkpoint)
+       tone(520,1150,.5);say('✦  Контрольная точка  ✦')
+     }
+     if(rank.id===3)return
      if(p.i===0){manual=0;nextYaw=0;say('Вернись к началу у первой опоры.');return}
      if(p.slick)say('Скользко! Тормози встречным движением.',2.1)
      if(p.trap==='break')say('Доски трещат! Прыгай!',1.28)
-     if(!map.n){
+     if(!map.n&&rank.id<2){
        if(p.i===1){say('Часы шепчут «Подними комод, Джон!»',3.1)}
        if(p.i===10){say('Часы бьют полдень. Берегись шкафа!')}
        if(p.i===2)say((touch?'Кнопка ✦':'Нажми F')+' временно обезвредит ближайшую ловушку.',4)
@@ -176,7 +193,7 @@ export function house(api){
      tone(124,67,.08)
    }
  }
- function cast(bad=false){
+ function cast(bad=false,angle=0){
    if(bad){
      mark('enemyCast')
      if(clock-lastCall>4){voice.play(bossHP>=5?'laugh':'shoot',2);lastCall=clock}
@@ -192,18 +209,26 @@ export function house(api){
      goal=target?new V(target.x,target.y+.54,target.z):o.clone().add(new V(-sin(h.dir),0,-cos(h.dir)))
    }
    const m=spell(view.live,bad);m.position.copy(o);view.trail(m,bad);cues[bad?"orb":"bolt"]=m
-   shots.push({m,bad,target,v:goal.sub(o).normalize().multiplyScalar(bad?5.8:18),ttl:2.4})
+   shots.push({m,bad,target,v:goal.sub(o).normalize().applyAxisAngle(new V(0,1,0),angle).multiplyScalar(bad?5.8*rank.boss.speed:18),ttl:2.4})
    tone(bad?300:740,bad?74:240)
  }
  function combat(dt,fire){
    if(map.roof){
      boss.position.set(3.65*sin(h.time*1.27),.25+.17*sin(h.time*3),-6)
      boss.rotation.y=Math.atan2(boss.position.x-h.x,boss.position.z-h.z)
-     if((enemy-=dt)<0){cast(true);enemy=1.72}
+     enemy-=dt
+     if(!warning&&enemy<rank.boss.windup){
+       warning=true;tone(240,680,rank.boss.windup)
+       say('Дрызд готовит удар',rank.boss.windup)
+     }
+     if(enemy<0){
+       for(const angle of volley(rank,0,sequence++))cast(true,angle)
+       warning=false;enemy=1.72*rank.boss.interval
+     }
    }
    cd-=dt
    if(castQueued||fire&&(map.roof||!wasFire)){
-     if(!action()&&cd<=0){cast();cd=map.roof?.43:.52}
+     if(!action()&&cd<=0){cast();cd=map.roof?.43:.52*rank.cool}
    }
    castQueued=false
    wasFire=fire
@@ -233,7 +258,7 @@ export function house(api){
    if(ui.busy())return
    if(death){
      clock+=dt;death-=dt
-     if(death<=0){enter(map.n);say('Возвращение к контрольной точке');voice.play('back',4)}
+     if(death<=0){enter(checkpoint.floor,checkpoint);say('Возвращение к контрольной точке');voice.play('back',4)}
      return
    }
    if(scene){
@@ -272,7 +297,7 @@ export function house(api){
    if(h.ground&&lastAir<0){mark('land');cues.hard=lastAir < -12.7}
    lastAir=h.vy
    if(q&&q.absorb>h.time-dt*1.1)tone(972,190,.32)
-   if(q?.bridge>=0&&h.time-q.bridge>=1.8&&!q.crash){q.crash=true;effect('break');shake=.38}
+   if(q?.bridge>=0&&(h.time-q.bridge)*rank.event>=1.8&&!q.crash){q.crash=true;effect('break');shake=.38}
    if(h.ground&&(x||z)&&h.time>nextStep){
      nextStep=h.time+.32
      effect(['planet','gear','pipe','orbit','duct','pot'].includes(h.ground.kind)?'metal':'step')
@@ -357,7 +382,7 @@ export function house(api){
  }
  canvas.onpointerdown=down;canvas.onpointermove=pan;canvas.onlostpointercapture=()=>drag=null
  document.addEventListener('visibilitychange',sound)
- enter(api.start??0)
+ enter(api.start??0,api.saved)
  return {
    busy:ui.busy,get floor(){return map.n},get won(){return won>0},
    key(e){

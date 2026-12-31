@@ -5,8 +5,8 @@
 #devTitle{font:700 23px Georgia;margin:0 24px 20px 0}
 #devClose{position:absolute;right:9px;top:10px;width:36px;height:36px;margin:0;padding:0;border:none;box-shadow:none;background:none;font:26px Arial}
 .devFields{display:grid;gap:12px}
-.devFields label{font:600 14px Arial;color:#f8d997}
-.devFields select{display:block;width:100%;margin-top:5px;font:16px Arial;color:ivory;padding:10px 6px;background:#1a1230;border:1px solid #aa8d6a;border-radius:8px;cursor:pointer}
+.devRank{display:block;margin-top:8px}.devRank,.devFields label{font:600 14px Arial;color:#f8d997}
+.devRank select,.devFields select{display:block;width:100%;margin-top:5px;font:16px Arial;color:ivory;padding:10px 6px;background:#1a1230;border:1px solid #aa8d6a;border-radius:8px;cursor:pointer}
 .devSwitch{display:flex;align-items:center;justify-content:space-between;font:bold 18px Georgia;margin-top:16px;cursor:pointer}
 #devFly{appearance:none;display:block;width:46px;height:26px;border-radius:16px;background:#574964;border:1px solid #bca3cb;margin:0;cursor:pointer}
 #devFly:before{content:'';display:block;margin:3px;background:#ffedc3;border-radius:50%;width:18px;height:18px;transition:transform .15s}

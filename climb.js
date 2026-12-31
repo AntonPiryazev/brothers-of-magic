@@ -1,4 +1,5 @@
-import {questTick,questPlatform,effectiveTime,repel} from './quest.js'
+import {modes,layout} from './difficulty.js?v=8'
+import {questTick,questPlatform,effectiveTime,repel} from './quest.js?v=8'
 // Coordinates are local to the current storey. The landing seals behind John.
 export const names=['Жилая комната','Волшебная библиотека','Лаборатория зелий','Астрономическая башня','Чердак','Крыша']
 const paths=[
@@ -43,7 +44,7 @@ const inset=[
  [0,-.68,.75,-.53,.58, -.6,.75,-.6,.64,.41, -.36,.27,-.67,.67,.64, -.6,.75,-.48,.67],
  [0,.75,-.74,.64,.46, -.65,.7,-.69,.67,.54, -.57,.81,-.65,.73,.48, -.66,.78,-.59,.66]
 ]
-export function room(n){
+export function room(n,mode=modes[1]){
  const roof=n===5, blocks=[], route=[], extra=[], add=o=>{blocks.push(o);return o}
  const solid=(x,y,z,w,h,d)=>{let b=add({x,y,z,w,h,d,on:true});extra.push(b);return b}
  const bound=roof?12:WALL
@@ -53,19 +54,20 @@ export function room(n){
  if(!roof){
  paths[n].split(' ').forEach((kind,j)=>{
    const i=j+1,side=Math.floor(j/5),slot=i-side*5
-   const corner=slot===5,lateral=inset[n][j]*(corner?.62:1)
+   const corner=slot===5
+   const round=['planet','pot','gear','orbit','lamp','barrel'].includes(kind)
+   const narrow=['beam','duct','plank','bridge','pipe'].includes(kind)
+   const width=[2.74,2.31,2.08,1.79,1.66][n]+(corner?.10:0)+(i%3===0?.12:i%4===0?-.06:0)
+   const depthTop=round?width:narrow?[1.88,1.63,1.47,1.22,1.09][n]:width*.96
+   const {w,d,lateral}=layout(mode,n,i,kind,corner,side,width,depthTop,inset[n][j]*(corner?.62:1))
    const nominal=[0,-7.2,-2.4,2.4,7.2,12][slot]
    const s=nominal+(corner?-lateral:([0,.08,-.06,.04,-.04][slot])*(side%2?-1:1))
    const r=12-lateral,x=[-r,s,r,-s][side],z=[-s,-r,s,r][side]
    y+=rises[n][j]
-   const round=['planet','pot','gear','orbit','lamp','barrel'].includes(kind)
-   const narrow=['beam','duct','plank','bridge','pipe'].includes(kind)
-   const w=[2.74,2.31,2.08,1.79,1.66][n]+(corner?.10:0)+(i%3===0?.12:i%4===0?-.06:0)
-   const d=round?w:narrow?[1.88,1.63,1.47,1.22,1.09][n]:w*.96
    const a=(1-side)*PI/2
    const arcane=(n===1&&i===10)||(n===3&&i===14)||(n===4&&i===14)
    const slick=(n===2&&[7,8,16].includes(i))||(n===4&&i===6)
-   const p=add({i,x,y,z,X:x,Z:z,Y:y,w:side%2?w:d,d:side%2?d:w,h:depth(kind,y),width:w,length:d,a,side,kind,round,arcane,slick,on:!arcane,until:0,stage:'idle',trap:dangers[n][i],silenced:0,broken:0,turn:0})
+   const p=add({tempo:mode.tempo,i,x,y,z,X:x,Z:z,Y:y,w:side%2?w:d,d:side%2?d:w,h:depth(kind,y),width:w,length:d,a,side,kind,round,arcane,slick,on:!arcane,until:0,stage:'idle',trap:dangers[n][i],silenced:0,broken:0,turn:0})
    route.push(p)
  })
  // Raised back of the armchair, spines at the back edge of the shelves.
@@ -88,23 +90,25 @@ export function room(n){
  if(n===3)solid(0,3.4,-1.7,3.5,3.4,3.15)
  if(n===4)solid(0,2.2,-1.7,3,2.2,2)
  }else for(let x of [-7,7])for(let z of [-5,5])solid(x,3.2,z,1.8,3.2,1.8)
- return {n,route,blocks,extra,y,roof,bound}
+ return {n,route,blocks,extra,y,roof,bound,mode}
 }
 export function inside(p,x,z,r=0){
  return p.round?hypot(x-p.x,z-p.z)<p.w/2+r:abs(x-p.x)<p.w/2+r&&abs(z-p.z)<p.d/2+r
 }
 export function animate(p,t,standing,near=false,motion=t){
+ const tempo=p.tempo||1
+ motion*=tempo
  const k=p.kind,phase=motion*1.52+p.i,period=p.trap==='blink'?4.4:4.85
- let u=p.silenced>0?(t-p.silenced+.95)%period-.95:(t+p.i*.83)%period-1.6
- let prep=.87,attack=1.07,recover=.66
+ let u=p.silenced>0?((t-p.silenced)*tempo+.95)%period-.95:(t*tempo+p.i*.83)%period-1.6
+ let prep=.87,attack=1.07*Math.sqrt(tempo),recover=.66
  if(p.trap==='bite'){
    if(!p.trigger&&near&&t>p.silenced)p.trigger=t
-   u=p.trigger?t-p.trigger:-1
+   u=p.trigger?(t-p.trigger)*tempo:-1
    if(u>3.9)p.trigger=0
  }
  if(p.trap==='break'){
    if(standing&&!p.trigger)p.trigger=t
-   u=p.trigger?t-p.trigger:-1
+   u=p.trigger?(t-p.trigger)*tempo:-1
    prep=1.54;attack=1.72;recover=.54
    if(u>=prep+attack+recover)p.trigger=0
  }
@@ -117,9 +121,9 @@ export function animate(p,t,standing,near=false,motion=t){
  p.progress=clamp((u-prep)/attack,0,1)
  p.cooling=clamp((u-prep-attack)/recover,0,1)
  p.on=(!p.arcane||p.until>t)&&!(['blink','break'].includes(p.trap)&&(p.hot||p.recover&&p.cooling<.85))
- if(['slide','book','pot','planet','lamp'].includes(k)){
+ if(p.drift||['slide','book','pot','planet','lamp'].includes(k)){
    const swing=k==='pot'||k==='lamp'
-   const shift=sin(phase)*(k==='planet'?.88:swing?.84:k==='slide'?.42:.68)
+   const shift=sin(phase)*(tempo<1?.68:k==='slide'&&tempo>1?.8:1)*(p.drift?.33:k==='planet'?.88:swing?.84:k==='slide'?.42:.68)
    p.x=p.X+sin(p.a)*shift;p.z=p.Z+cos(p.a)*shift
    p.y=p.Y+(swing?.17*shift*shift:(k==='slide'?.11:.22)*sin(phase*.83))
    if(k==='slide'||k==='planet'){
@@ -149,7 +153,7 @@ export function targetFor(map,h){
 }
 export function spawn(map){
  const a=map.roof
- return {x:a?0:-12,z:a?7:11.85,y:0,vy:0,vx:0,vz:0,cap:0,apex:0,ground:map.route[0],last:0,life:5,grace:.12,buffer:0,boost:0,immune:0,dir:0,time:0}
+ return {x:a?0:-12,z:a?7:11.85,y:0,vy:0,vx:0,vz:0,cap:0,apex:0,ground:map.route[0],last:0,life:map.mode.hearts,grace:.12,buffer:0,boost:0,immune:0,dir:0,time:0}
 }
 export function danger(p,h){
  if(!p.hot||!p.trap||!p.on)return false

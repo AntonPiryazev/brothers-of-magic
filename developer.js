@@ -1,4 +1,5 @@
-import {names} from './climb.js?v=7'
+import {modes} from './difficulty.js?v=8'
+import {names} from './climb.js?v=8'
 
 // Temporary playtest controls. A normal visit never mounts the developer UI.
 const $=s=>document.querySelector(s)
@@ -35,6 +36,7 @@ export function developer({current,travel,clearInput}){
        </select></label>
        <label>Этаж<select id="devFloor"></select></label>
      </div>
+     <label class="devRank">Сложность<select id="devMode">${modes.map(m=>'<option value="'+m.id+'">'+m.name+'</option>').join('')}</select></label>
      <label class="devSwitch">Полёт персонажа<input type="checkbox" role="switch" id="devFly"></label>
      <div class="devHelp">Пробел — вверх, Shift — вниз. На экране удерживай ↑ или ↓. Отпусти, чтобы зависнуть.</div>
      <button id="devApply"></button>
@@ -47,9 +49,10 @@ export function developer({current,travel,clearInput}){
      floor.onchange()
    }
    floor.onchange=()=>{
-     $('#devApply').textContent=changed()?'Перейти':'Продолжить'
+     $('#devApply').textContent=from.rank!==+$('#devMode').value?'Перезапустить локацию':changed()?'Перейти':'Продолжить'
    }
-   function changed(){return from.level!==+level.value||from.stop!==+floor.value}
+   $('#devMode').onchange=floor.onchange
+   function changed(){return from.rank!==+$('#devMode').value||from.level!==+level.value||from.stop!==+floor.value}
    $('#devClose').onclick=()=>dialog.close()
    $('#devApply').onclick=()=>{
      flying=fly.checked
@@ -59,7 +62,7 @@ export function developer({current,travel,clearInput}){
      up.setAttribute('aria-label',flying?'Подняться':'Прыжок')
      dialog.close()
      clearInput()
-     if(changed())travel(+level.value,+floor.value)
+     if(changed())travel(+level.value,+floor.value,+$('#devMode').value)
    }
    for(const [b,amount] of [[up,1],[$('#descend'),-1]]){
      b.addEventListener('pointerdown',e=>{
@@ -78,6 +81,7 @@ export function developer({current,travel,clearInput}){
    mount()
    clearInput()
    from=current()
+   $('#devMode').value=from.rank
    $('#devLevel').value=from.level
    $('#devLevel').onchange()
    $('#devFly').checked=flying

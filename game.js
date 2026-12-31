@@ -1,8 +1,11 @@
 import {player} from './players.js?v=6'
 import {flatActor} from './canvas.js?v=6'
+import {modes,bossHealth,fredStep,volley} from './difficulty.js?v=8'
+import {journey,save} from './journey.js?v=8'
+let rank=modes[1],sequence=0,warning=false
 let bossSpell=-10,bossHit=-10
-import {house} from './house.js?v=7'
-import {developer} from './developer.js?v=7'
+import {house} from './house.js?v=8'
+import {developer} from './developer.js?v=8'
 let john,castTap=false
 import * as T from './three.js'
 const $=s=>document.querySelector(s),canvas=$('canvas'),rend=(canvas.getContext('webgl2',{antialias:true})||canvas.getContext('webgl',{antialias:true}))?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3
@@ -86,8 +89,8 @@ $('#name').textContent=level?'Фред':'Джон';$('#hat').setAttribute('fill'
 $('#chap').textContent='ГЛАВА 0'+(level+1)
 $('#title').textContent=mode==='boss'?'Дрызд':level?'Дом Фреда':'Дом Джона'
 $('#goal').textContent=mode==='boss'?'Уклоняйся и бей заклинанием':mode==='portal'?'Войди в портал':level?'Спустись на первый этаж':'Поднимись на крышу'
-$('#enemyFace').hidden=mode!=='boss';$('#hp').hidden=mode!=='boss';$('#bar').style.width=100*enemyHP/(level?10:6)+'%'
-$('#life').innerHTML=Array.from({length:5},(_,i)=>'<svg viewBox="0 0 24 22"><path stroke="#ffce87" stroke-width="1.4" fill="'+(life>i?'#fb365e':'#271736')+'" d="M12 21C9 18 1 13 1 7Q2 -3 12 4Q22 -3 23 7C23 13 15 18 12 21Z"/><path stroke="#fff9" fill="none" stroke-width="2" d="M5 8Q5 4 9 6"/></svg>').join('')
+$('#enemyFace').hidden=mode!=='boss';$('#hp').hidden=mode!=='boss';$('#bar').style.width=100*enemyHP/bossHealth(rank,level)+'%'
+$('#life').innerHTML=Array.from({length:rank.hearts},(_,i)=>'<svg viewBox="0 0 24 22"><defs><linearGradient id="heart'+i+'"><stop offset="'+T.MathUtils.clamp(life-i,0,1)+'" stop-color="#fb365e"/><stop offset="0" stop-color="#271736"/></linearGradient></defs><path stroke="#ffce87" stroke-width="1.4" fill="url(#heart'+i+')" d="M12 21C9 18 1 13 1 7Q2 -3 12 4Q22 -3 23 7C23 13 15 18 12 21Z"/><path stroke="#fff9" fill="none" stroke-width="2" d="M5 8Q5 4 9 6"/></svg>').join('')
 }
 function say(s){$('#toast').textContent=s;expire=time+2.2}
 function clearInput(){
@@ -96,10 +99,18 @@ function clearInput(){
  dev.release()
 }
 const dev=developer({
- current:()=>({level,stop:john?john.floor:cp}),
- travel:reset,clearInput
+ current:()=>({rank:rank.id,level,stop:john?john.floor:cp===10?10:cp>=5?5:0}),
+ travel:(n,f,id)=>{rank=modes[id];reset(n,f)},clearInput
 })
-function reset(n,start=0){
+const menu=journey((profile,saved)=>{
+ const n=saved?.restart?level:saved?.level??0
+ rank=profile
+ if(dlg.open)dlg.close()
+ reset(n,n?saved?.point??0:saved?.point?.floor??0,n?null:saved?.point)
+})
+function record(point){if(!dev.active)save(rank,level,point)}
+function reset(n,start=0,saved){
+sequence=0;warning=false
 clearInput()
 $('#knocked').hidden=true
 $('#toast').textContent=''
@@ -108,22 +119,22 @@ if(rend.shadowMap){rend.shadowMap.enabled=!n;rend.shadowMap.type=T.PCFSoftShadow
 document.body.classList.toggle('john',!n)
 cam.rotation.set(0,0,0,'XYZ');resize()
 if(world){world.traverse(v=>{if(v.isInstancedMesh)v.dispose()});scene.remove(world)}
-world=group(scene);build=group(world);level=n;time=0;life=5;enemyHP=n?10:6;mode='run';platforms=[];traps=[];shots=[];cp=0;cool=walk=0;casting=false;keys={};joy=[0,0]
+world=group(scene);build=group(world);level=n;time=0;life=rank.hearts;enemyHP=bossHealth(rank,n);mode='run';platforms=[];traps=[];shots=[];cp=0;cool=walk=0;casting=false;keys={};joy=[0,0]
 if(!n){
  hero=player();boss=player(true)
- john=house({start,testing:()=>dev.active,cam,rend,hero,boss,canvas,unlock(){enabled=true;init();$("#waves").setAttribute("d","M15 8Q19 12 15 16M18 5Q25 12 18 19")},audible:()=>enabled&&!!ctx&&!document.hidden,tone:beep,audio:()=>ctx,
- sound:()=>enabled&&!!ctx&&!dlg.open&&!dev.paused&&!document.hidden,
+ john=house({start,saved,rank,save:record,testing:()=>dev.active,cam,rend,hero,boss,canvas,unlock(){enabled=true;init();$("#waves").setAttribute("d","M15 8Q19 12 15 16M18 5Q25 12 18 19")},audible:()=>enabled&&!!ctx&&!document.hidden,tone:beep,audio:()=>ctx,
+ sound:()=>enabled&&!!ctx&&!dlg.open&&!menu.open&&!dev.paused&&!document.hidden,
  show:(hp,roof,enemy)=>{life=hp;mode=roof?'boss':'run';enemyHP=enemy;updateHUD()},
  spell:(p,bad)=>{let m=group(p),c=bad?0xa9ff34:cyan;gem(m,c,0,0,0,.205);aura(m,bad?0x972dff:cyan,0,0,0,1.28);return m},
  resetInput:clearInput,
  finish:stats=>{$('#triumph').hidden=false;modal('Дом Джона пройден',stats+'. Дрызд кричит «Ты мне за это ответишь!» и улетает на соседнюю крышу. Джон улыбается. «Есть! Фред, теперь ты!»','Играть за Фреда',()=>reset(1));$('#retry').hidden=false}})
  return
 }
-let route=n?[0,1,3,.6,-2,-3,0,2.6,1,-1.5]:[0,0,-2.3,-3,0,2.6,1,-2,-2.5,0]
+
 for(let i=0;i<10;i++){
-let x=route[i],z=i?-5.25-(i-1)*4.65:0,y=i*(n?-.91:.91),w=i===5?4.6:3.65
-floor(x,y,z,i?w:7,i?3.35:6,i)
-if([3,6,8,...(n?[2,9]:[])].includes(i)){
+let {x,y,z,w,d}=fredStep(rank,i)
+floor(x,y,z,w,d,i)
+if(rank.fred.includes(i)){
 let q=group(world,x,y+.55,z),type=(i===6||i===2)?1:n&&i===8?2:0
 if(type===1){box(q,red,0,0,0,w,.115,.12,true);for(let a of [-1,1])gem(q,red,a*w/2,0,0,.24)}
 else{gem(q,red,0,0,0,.38);ring(q,0xff8a66,0,0,0,.55,.06).rotation.x=.6;aura(q,red,0,0,0,2)}
@@ -137,8 +148,8 @@ for(let j=0;j<3;j++)ring(portal,[cyan,0xce7aff,light][j],0,0,0,1.45+j*.13).rotat
 aura(portal,0x62edff,0,0,0,6);for(let i=0;i<12;i++)gem(portal,light,1.6*sin(i*PI/6),1.6*cos(i*PI/6),0,.105)
 shadow=cone(world,0x281339,0,0,0,.45,.012);shadow.material=mats.sh??=new T.MeshBasicMaterial({color:0x240e48,transparent:true,opacity:.48})
 flakes=group(world);for(let i=0;i<85;i++)gem(flakes,i%3?light:cyan,Math.random()*13-6.5,Math.random()*9-3,-Math.random()*19+4,.016+Math.random()*.018)
-cp=start
-if(cp===10){mode='boss';delay=1.3}
+cp=start;record(cp)
+if(cp===10){mode='boss';delay=1.3*rank.boss.interval}
 respawn();height=hero.position.y;imm=0;say('');updateHUD()
 }
 function respawn(){let a=platforms[cp];hero.position.set(a.x,a.y,a.z+(cp===10?3:0));last=ground=cp;vy=buffer=0;grace=.12;imm=1.2}
@@ -146,8 +157,8 @@ function beep(f,end,d=.16){
 if(!enabled||!ctx)return;let o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(end,t+d);g.gain.value=.08;g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ctx.destination);o.start();o.stop(t+d)}
 function hurt(fall=false){if(!fall&&imm>0)return
 if(mode==='portal'){respawn();return}
-life--;imm=1.35;beep(190,42,.35)
-if(!life){life=5;enemyHP=level?10:6;shots.forEach(s=>world.remove(s.m));shots=[];say('Возвращение к контрольной точке');fall=true}
+life=Math.max(0,life-(fall?1:rank.damage));imm=1.35;beep(190,42,.35)
+if(!life){life=rank.hearts;enemyHP=bossHealth(rank,level);delay=time+1.3*rank.boss.interval;warning=false;sequence=0;shots.forEach(s=>world.remove(s.m));shots=[];say('Возвращение к контрольной точке');fall=true}
 if(fall)respawn();updateHUD()}
 function bolt(bad,angle=0){
 if(bad)bossSpell=time
@@ -157,7 +168,7 @@ m.position.copy(a.position);m.position.y+=bad?1:1.55
 let v=b.position.clone().sub(a.position);v.y=0
 if(!bad&&mode==='boss'){v.x+=Math.cos(time*1.27)*Math.min(1.9,v.length()*.19)}if(!bad&&mode!=='boss')v.set(-sin(hero.rotation.y),0,-cos(hero.rotation.y))
 if(!v.length())v.z=1
-v.normalize().applyAxisAngle(new V(0,1,0),angle).multiplyScalar(bad?level?6:5:17)
+v.normalize().applyAxisAngle(new V(0,1,0),angle).multiplyScalar(bad?6*rank.boss.speed:17)
 shots.push({m,v,bad,ttl:2.6});beep(bad?300:720,bad?74:240)
 }
 function tick(dt){
@@ -189,16 +200,21 @@ for(let [i,f] of platforms.entries()){
 if(abs(p.x-f.x)>f.w/2+.1||abs(p.z-f.z)>f.d/2+.1)continue
 if(old>=f.y-.001){shadow.visible=true;shadow.position.set(p.x,f.y+.056,p.z)
 if(vy<=0&&p.y<=f.y){p.y=f.y;vy=0;ground=i;grace=.11;last=i
-if(i===5&&!cp){cp=i;life=5;say('✦  Контрольная точка  ✦');beep(520,1150,.5);updateHUD()}
-if(i===10&&cp!==10){cp=10;mode='boss';life=5;delay=time+1.3;shots.forEach(s=>world.remove(s.m));shots=[];updateHUD();say('Дрызд · Помощник Пожирателя')}
+if(i>cp&&(rank.id===0?[2,4,7]:rank.id===3?[]:[5]).includes(i)){cp=i;record(cp);life=rank.hearts;say('✦  Контрольная точка  ✦');beep(520,1150,.5);updateHUD()}
+if(i===10&&cp!==10){cp=10;record(cp);mode='boss';life=rank.hearts;delay=time+1.3*rank.boss.interval;shots.forEach(s=>world.remove(s.m));shots=[];updateHUD();say('Дрызд · Помощник Пожирателя')}
 }}}
 if(!dev.flying&&(p.y<platforms[last].y-4||p.z>3.6))hurt(true)
+const trapClock=time*rank.tempo
 for(let {q,x,y,z,type} of traps){
-if(type===1){q.position.z=z+sin(time*2)*.75;q.position.y=y+.34;if(abs(p.x-x)<2&&abs(p.z-q.position.z)<.27&&abs(p.y-y)<.46)hurt()}
-else{q.position.x=x+sin(time*2.35+z)*1.48;q.position.y=y+.6+(type===2?.55*sin(time*4):0);q.rotation.y=time*4;if(Math.hypot(p.x-q.position.x,p.z-z)<.7&&abs(p.y+.5-q.position.y)<1)hurt()}}
+if(type===1){q.position.z=z+sin(trapClock*2)*.75;q.position.y=y+.34;if(abs(p.x-x)<2&&abs(p.z-q.position.z)<.27&&abs(p.y-y)<.46)hurt()}
+else{q.position.x=x+sin(trapClock*2.35+z)*1.48;q.position.y=y+.6+(type===2?.55*sin(trapClock*4):0);q.rotation.y=trapClock*4;if(Math.hypot(p.x-q.position.x,p.z-z)<.7&&abs(p.y+.5-q.position.y)<1)hurt()}}
 if(mode==='boss'){
 boss.position.x=sin(time*1.27)*3.65;boss.position.y=a.y+.2+.18*sin(time*3)
-if(time>delay){bolt(true);if(level){bolt(true,.35);bolt(true,-.35)}delay=time+(level?1.27:1.72)}}
+if(!warning&&time>delay-rank.boss.windup){warning=true;beep(260,620,rank.boss.windup)}
+if(time>delay){
+ for(const a of volley(rank,1,sequence++))bolt(true,a)
+ warning=false;delay=time+1.27*rank.boss.interval
+}}
 if((keys.KeyF||casting)&&cool<=0){bolt(false);cool=.43}
 for(let s of [...shots]){
 let u=s.m.position;u.addScaledVector(s.v,dt);s.ttl-=dt
@@ -208,19 +224,22 @@ s.ttl=0;enemyHP--;bossHit=time;beep(500,950)
 if(!enemyHP){mode=level?'portal':'escape';escape=time+1.25;portal.visible=!!level;boss.visible=!level;shots.forEach(t=>{t.ttl=0;t.bad=false});say(level?'Дрызд повержен!':'Дрызд ускользает!')}
 updateHUD()}
 if(s.ttl<=0){world.remove(s.m);shots.splice(shots.indexOf(s),1)}}
-if(mode==='portal'){portal.rotation.z=time;if(Math.hypot(p.x,p.z+53)<1.55)modal('За порталом','Братья победили Дрызда. Впереди их ждёт сам Пожиратель. Третий уровень в разработке.','Играть сначала',()=>reset(0))}
+if(mode==='portal'){portal.rotation.z=time;if(Math.hypot(p.x,p.z+53)<1.55)modal('За порталом','Братья победили Дрызда. Впереди их ждёт сам Пожиратель. Третий уровень в разработке.','В главное меню',()=>menu.home())}
 }
 let dlg=$('dialog')
 function modal(title,msg,button,action){
 clearInput()
+$('#currentRank').textContent='Сложность · '+rank.name
+$('#changeRank').hidden=!!action
 $('#headline').textContent=title;$('#story').textContent=msg;$('#go').textContent=button;$('#retry').hidden=!!action
 $('#go').onclick=()=>{dlg.close();action?.()};dlg.showModal()}
 dlg.oncancel=e=>{e.preventDefault();if(!$('#retry').hidden&&!john?.won)dlg.close()}
-$('#pause').onclick=()=>modal('Пауза',!level?'Разбегись и прыгай у края. Голубая полоска под сердцами означает полный разгон. 1–4 или значки — магия. F или ✦ — предметы и заклинание. J — журнал. На четвёртой опоре каждого этажа ищи тайник в стороне от пути. Поворачивай камеру пальцем, мышью или Q и E. После гибели начнёшь с текущего этажа.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
+$('#pause').onclick=()=>modal('Пауза',!level?'Разбегись и прыгай у края. Голубая полоска под сердцами означает полный разгон. 1–4 или значки — магия. F или ✦ — предметы и заклинание. J — журнал. На четвёртой опоре каждого этажа ищи тайник в стороне от пути. Поворачивай камеру пальцем, мышью или Q и E. После гибели вернёшься к контрольной точке.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
+$('#changeRank').onclick=()=>menu.choose(rank)
 $('#retry').onclick=()=>{dlg.close();reset(level)}
 $('#sound').onclick=()=>{enabled=!enabled;$('#waves').setAttribute('d',enabled?'M15 8Q19 12 15 16M18 5Q25 12 18 19':'M16 9L22 15M22 9L16 15');beep(540,830)}
 function init(){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume()}
-onkeydown=e=>{if(dlg.open||dev.paused||john?.busy()||e.code==='F2')return;init();if(john?.key(e)){e.preventDefault();return}if(e.code==='Escape'){e.preventDefault();return $('#pause').click()}if(john&&e.code==='KeyF'&&!e.repeat)castTap=true;if(e.code==='Space'){e.preventDefault();if(!e.repeat&&!dev.flying)buffer=.18}keys[e.code]=1}
+onkeydown=e=>{if(dlg.open||menu.open||dev.paused||john?.busy()||e.code==='F2')return;init();if(john?.key(e)){e.preventDefault();return}if(e.code==='Escape'){e.preventDefault();return $('#pause').click()}if(john&&e.code==='KeyF'&&!e.repeat)castTap=true;if(e.code==='Space'){e.preventDefault();if(!e.repeat&&!dev.flying)buffer=.18}keys[e.code]=1}
 onkeyup=e=>keys[e.code]=0
 onblur=clearInput
 onpointerdown=init
@@ -232,18 +251,18 @@ pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{if(!pad.hasPointerCapture(e.pointerId))return;let b=pad.getBoundingClientRect(),x=e.clientX-b.x-56,z=e.clientY-b.y-56,r=Math.max(32,Math.hypot(x,z));joy=[x/r,z/r];$('#stick').style.transform='translate('+x/r*32+'px,'+z/r*32+'px)'}
 pad.onlostpointercapture=()=>{joy=[0,0];$('#stick').style.transform=''}
 let height=0
-reset(0)
-dev.start()
+if(dev.active){reset(0);dev.start()}else menu.home()
 let prev=performance.now()
 function frame(t){
 let d=Math.min(.09,(t-prev)/1000);prev=t
+if(menu.open){requestAnimationFrame(frame);return}
 if(john){
  const input={x:joy[0]+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),
  z:joy[1]+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),
  flight:dev.axis(keys),jump:buffer>0,tap:castTap,turn:(keys.KeyQ?1:0)-(keys.KeyE?1:0),fire:keys.KeyF||casting}
  buffer=0;castTap=false;john.frame(d,input,dlg.open||dev.paused);requestAnimationFrame(frame);return
 }
-if(!dlg.open&&!dev.paused){for(let left=d;left>0&&!dlg.open;left-=.008)tick(Math.min(.008,left))}
+if(!dlg.open&&!menu.open&&!dev.paused){for(let left=d;left>0&&!dlg.open;left-=.008)tick(Math.min(.008,left))}
 let p=hero.position,battle=cp===10
 const targetHeight=dev.flying?p.y:platforms[last].y+Math.max(0,p.y-platforms[last].y)*.36
 height+=(targetHeight-height)*(1-Math.exp(-d*9))
