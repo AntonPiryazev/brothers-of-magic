@@ -1,4 +1,19 @@
 import {Matrix4, Vector3, Color} from './three.js'
+// Rendered from the same jointed characters. Three poses at eight bearings.
+const sheets=[]
+export function flatActor(c,o,x,y,k,yaw){
+ const id=+o.actor.evil
+ if(!sheets[id]){
+   const img=new Image()
+   img.src=new URL('./atlas'+id+'.webp',import.meta.url)
+   sheets[id]=img
+ }
+ const img=sheets[id]
+ if(!img.naturalWidth)return false
+ const i=(Math.round((o.rotation.y-yaw+Math.PI)*4/Math.PI)%8+8)%8
+ c.drawImage(img,i*240,o.actor.frame*240,240,240,x-1.47*k,y-2.85*k,k*2.94,k*2.94)
+ return true
+}
 // Lightweight painter for devices with WebGL disabled. Reuse the actual
 // animated scene, camera, inputs and collision model at reduced detail.
 export function paintScene(canvas,scene,cam){
@@ -25,7 +40,14 @@ export function paintScene(canvas,scene,cam){
    if((b[0]-a[0])*(d[1]-a[1])>(d[0]-a[0])*(b[1]-a[1]))return
    draw.push({z:bias+visible.reduce((t,q)=>t+q.z,0)/visible.length,xy,image,fill:col.clone().multiplyScalar(shade).getStyle()})
  }
+ const hidden=[]
  scene.traverseVisible(o=>{
+   if(o.actor){
+     for(let child of o.children)if(child.visible){hidden.push(child);child.visible=false}
+     v.copy(o.position).applyMatrix4(cam.matrixWorldInverse)
+     if(v.z<-.06)draw.push({actor:o,z:v.z+.3,xy:[project(v)],k:-f*o.scale.x/v.z})
+     return
+   }
    if(o.isSprite){
      m.multiplyMatrices(cam.matrixWorldInverse,o.matrixWorld);v.setFromMatrixPosition(m)
      if(v.z<-.35)draw.push({z:v.z+.34,xy:[project(v)],glow:true,r:-m.getMaxScaleOnAxis()*f/v.z*.58,fill:o.material.color.getStyle()})
@@ -94,8 +116,10 @@ export function paintScene(canvas,scene,cam){
      ;[[0,2,3,1],[4,5,7,6],[1,3,7,5],[0,4,6,2],[6,7,3,2],[0,1,5,4]].forEach((q,j)=>face(q.map(k=>pts[k]),[.67,.88,.72,.72,1.22,.55][j],(j===1||j===4)?image:null))
    }
  })
+ for(const node of hidden)node.visible=true
  draw.sort((a,b)=>a.z-b.z)
- for(const {xy,fill,r,ry,stroke,image,glow} of draw){
+ for(const {xy,fill,r,ry,stroke,image,glow,actor,k} of draw){
+   if(actor){flatActor(c,actor,...xy[0],k,Math.atan2(cam.position.x-actor.position.x,cam.position.z-actor.position.z));continue}
    if(glow){
      let [x,y]=xy[0],g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,fill);g.addColorStop(1,'transparent')
      c.globalCompositeOperation='lighter';c.globalAlpha=.38;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)

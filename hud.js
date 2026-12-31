@@ -1,4 +1,4 @@
-import {lore,spells,subtitles,turnPlanet,ready} from './quest.js'
+import {lore,spells,subtitles,turnPlanet,ready} from './quest.js?v=5'
 const $=s=>document.querySelector(s)
 const icons=[
  'M5 26L21 10M11 20C3 8 20 4 28 4Q28 25 11 20M15 16H24M18 13V8M5 13V5M2 9H8',
@@ -14,7 +14,7 @@ export function panel({power,skip,tone,say,resetInput}){
  try{found=new Set(JSON.parse(localStorage.getItem(store)||'[]'))}catch{}
  const host=document.createElement('section')
  host.id='magic'
- host.innerHTML='<div id="powers"></div><button id="journal" title="Журнал · J"></button><div id="cue"></div><div id="scene" hidden><div><strong>Дрызд</strong><span></span></div><button id="skip">Пропустить ›</button></div><dialog id="pages"></dialog>'
+ host.innerHTML='<div id="powers"></div><button id="journal" title="Журнал · J"></button><div id="cue"></div><div id="scene" hidden><div><img class="medal" src="portrait1.webp" alt=""><strong>Дрызд</strong><span></span></div><button id="listen" hidden>▶ Со звуком</button><button id="skip">Пропустить ›</button></div><dialog id="pages"></dialog>'
  document.body.append(host)
  const pages=$('#pages'),bar=$('#powers'),cue=$('#cue'),scene=$('#scene')
  const touch=matchMedia('(pointer:coarse)').matches,f=touch?'✦':'F'

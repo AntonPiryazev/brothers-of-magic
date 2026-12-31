@@ -1009,14 +1009,19 @@ function adventure(map,live,anim,sun){
  })
  const glyph=group(live,0,H*.56+1.95,-5.7)
  for(let k of [1.73,2.03])circle(glyph,brass,0,0,0,k,.012,false)
- for(let j=0;j<18;j++)jewel(glyph,rose,1.87*sin(j*tau/18),1.87*cos(j*tau/18),0,.085)
- halo(glyph,0xbe2266,0,0,0,6);batch(glyph)
+ for(let j=0;j<18;j++)jewel(glyph,0xb6ff36,1.87*sin(j*tau/18),1.87*cos(j*tau/18),0,.085)
+ halo(glyph,0x8424cc,0,0,0,6);batch(glyph)
  anim.push(()=>{glyph.visible=!!q.scene;glyph.rotation.z=q.scene*3})
- swarm(live,62,'spark',rose,anim,(o,j,t,h,c)=>{
+ swarm(live,62,'spark',0x83ff49,anim,(o,j,t,h,c)=>{
    let a=q.scene||0,u=(j*.618+a*3)%1,k=j*2.4+a*7
    c.visible=!!a
-   o.position.set((1.2+u)*sin(k),H*.56+u*4,-5+cos(k))
-   if(a>.47&&j%2)o.position.set(-.83*(1-u),H*.56+2.9-(H*.56+1)*u,-4.58+u*4)
+   o.position.set((1.52+u*.44)*sin(k),H*.56+u*4,-5.45+.48*cos(k))
+   o.scale.setScalar(.024+.017*sin(k*2))
+   if(a>.47&&j%2){
+     const f=(t+3*a+j*.047)%1
+     o.position.set(-1.12*(1-f)+.17*sin(46*f),H*.56+2.68-(H*.56+.92)*f,-4.1+f*3.25)
+     o.scale.set(.046,.239,.04)
+   }
  })
  scenery(map,live,anim,sun)
 }
@@ -1141,7 +1146,7 @@ function scenery(map,live,anim,sun){
    const bolt=group(live,0,5.1,-1.7)
    for(let j=0;j<13;j++)line(bolt,light[3],[.56*sin(j*2.3),j,0],[.56*sin((j+1)*2.3),j+1,0],.065)
    batch(bolt)
-   anim.push(t=>{bolt.visible=angry()&&t%1.73<.36;bolt.rotation.y=t*4;sun.intensity=bolt.visible?3.1:1.75})
+   anim.push(t=>{bolt.visible=angry()&&(!q.scene||q.scene>.74)&&t%1.73<.36;bolt.rotation.y=t*4;sun.intensity=bolt.visible?3.1:1.75})
    swarm(live,48,'spark',0xaffeef,anim,(o,j,t)=>{
      let f=(t*.24-j*.002+1)%1;o.position.set((f-.5)*34,18-5*f,-14.5);o.scale.setScalar(.192*(1-j/49))
    })
@@ -1282,11 +1287,16 @@ export function buildManor(map){
    }
  },trail(m,bad){
    let dots=[]
-   for(let j=0;j<[3,6,9][quality];j++)dots.push(jewel(m,bad?0xff5964:j%2?0xa9ffff:0x5591ff,0,0,0,.05))
-   trails.set(m,{dots,last:m.position.clone()})
+   for(let j=0;j<[3,6,9][quality];j++)dots.push(jewel(m,bad?(j%2?0x9cff66:0xa450ed):j%2?0xa9ffff:0xffcc66,0,0,0,.05))
+   trails.set(m,{dots,bad,last:m.position.clone()})
  },render(t,h){
    if(quality===1&&t-lastShadow>.085){sun.shadow.needsUpdate=true;lastShadow=t}
    magic.position.set(h.x+.4,h.y+1.85,h.z+.47);magic.intensity=5.1+sin(t*3)
+   if(map.quest?.scene&&map.quest.scene<.74){
+     magic.position.set(-1.1,map.y*.56+2.9,-2.84);magic.intensity=8+2.3*sin(38*map.quest.scene);magic.color.set(0xffedda)
+   }else if(map.roof){
+     magic.position.set(3.65*sin(t*1.27),2.82,-4);magic.intensity=7;magic.color.set(0xc6ff9c)
+   }else magic.color.set(light[n])
    dust.position.y=h.y;dust.rotation.y=t*.07
    flame.scale.y=1+.22*sin(t*16)
    for(let fn of anim)fn(t,h,quality)
@@ -1296,6 +1306,7 @@ export function buildManor(map){
      a.dots.forEach((b,j)=>{
        b.position.copy(v).multiplyScalar(.16*(j+1))
        b.position.y+=.077*sin(t*18+j)
+       if(a.bad){b.position.x+=.145*cos(t*31+j*4);b.position.y+=.085*sin(t*47+j*3)}
        b.scale.setScalar(.098*(1-j/a.dots.length))
      })
      a.last.copy(m.position)

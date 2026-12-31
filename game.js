@@ -1,4 +1,7 @@
-import {house} from './house.js?v=4'
+import {player} from './players.js'
+import {flatActor} from './canvas.js?v=5'
+let bossSpell=-10,bossHit=-10
+import {house} from './house.js?v=5'
 let john,castTap=false
 import * as T from './three.js'
 const $=s=>document.querySelector(s),canvas=$('canvas'),rend=(canvas.getContext('webgl2',{antialias:true})||canvas.getContext('webgl',{antialias:true}))?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3
@@ -82,25 +85,25 @@ $('#name').textContent=level?'Фред':'Джон';$('#hat').setAttribute('fill'
 $('#chap').textContent='ГЛАВА 0'+(level+1)
 $('#title').textContent=mode==='boss'?'Дрызд':level?'Дом Фреда':'Дом Джона'
 $('#goal').textContent=mode==='boss'?'Уклоняйся и бей заклинанием':mode==='portal'?'Войди в портал':level?'Спустись на первый этаж':'Поднимись на крышу'
-$('#hp').hidden=mode!=='boss';$('#bar').style.width=100*enemyHP/(level?10:6)+'%'
+$('#enemyFace').hidden=mode!=='boss';$('#hp').hidden=mode!=='boss';$('#bar').style.width=100*enemyHP/(level?10:6)+'%'
 $('#life').innerHTML=Array.from({length:5},(_,i)=>'<svg viewBox="0 0 24 22"><path stroke="#ffce87" stroke-width="1.4" fill="'+(life>i?'#fb365e':'#271736')+'" d="M12 21C9 18 1 13 1 7Q2 -3 12 4Q22 -3 23 7C23 13 15 18 12 21Z"/><path stroke="#fff9" fill="none" stroke-width="2" d="M5 8Q5 4 9 6"/></svg>').join('')
 }
 function say(s){$('#toast').textContent=s;expire=time+2.2}
 function reset(n){
-john?.dispose();john=null;buffer=0;castTap=false
+if(!john)boss?.actor?.dispose();john?.dispose();john=null;bossHit=bossSpell=-10;$('#triumph').hidden=true;buffer=0;castTap=false
 if(rend.shadowMap){rend.shadowMap.enabled=!n;rend.shadowMap.type=T.PCFSoftShadowMap}
 document.body.classList.toggle('john',!n)
 cam.rotation.set(0,0,0,'XYZ');resize()
 if(world){world.traverse(v=>{if(v.isInstancedMesh)v.dispose()});scene.remove(world)}
 world=group(scene);build=group(world);level=n;time=0;life=5;enemyHP=n?10:6;mode='run';platforms=[];traps=[];shots=[];cp=0;cool=walk=0;casting=false;keys={};joy=[0,0]
 if(!n){
- hero=wizard();boss=wizard(true)
- john=house({cam,rend,hero,boss,canvas,tone:beep,audio:()=>ctx,
+ hero=player();boss=player(true)
+ john=house({cam,rend,hero,boss,canvas,unlock(){enabled=true;init();$("#waves").setAttribute("d","M15 8Q19 12 15 16M18 5Q25 12 18 19")},audible:()=>enabled&&!!ctx&&!document.hidden,tone:beep,audio:()=>ctx,
  sound:()=>enabled&&!!ctx&&!dlg.open&&!document.hidden,
  show:(hp,roof,enemy)=>{life=hp;mode=roof?'boss':'run';enemyHP=enemy;updateHUD()},
- spell:(p,bad)=>{let m=group(p),c=bad?red:cyan;gem(m,c,0,0,0,.205);aura(m,c,0,0,0,1.2);return m},
+ spell:(p,bad)=>{let m=group(p),c=bad?0xa9ff34:cyan;gem(m,c,0,0,0,.205);aura(m,bad?0x972dff:cyan,0,0,0,1.28);return m},
  resetInput:()=>{keys={};casting=false;joy=[0,0];buffer=0;castTap=false},
- finish:stats=>{modal('Дом Джона пройден',stats+'. Джон победил Дрызда. Раненый помощник Пожирателя успел перелететь на соседнюю крышу. Погоню продолжит Фред.','Играть за Фреда',()=>reset(1));$('#retry').hidden=false}})
+ finish:stats=>{$('#triumph').hidden=false;modal('Дом Джона пройден',stats+'. Дрызд кричит «Ты мне за это ответишь!» и улетает на соседнюю крышу. Джон улыбается. «Есть! Фред, теперь ты!»','Играть за Фреда',()=>reset(1));$('#retry').hidden=false}})
  return
 }
 let route=n?[0,1,3,.6,-2,-3,0,2.6,1,-1.5]:[0,0,-2.3,-3,0,2.6,1,-2,-2.5,0]
@@ -115,7 +118,7 @@ traps.push({q,x,y,z,type})
 }}
 let y=n?-9.1:9.1
 floor(0,y,-50,13,11,10);hall();batch()
-hero=wizard();boss=wizard(true);boss.scale.setScalar(1.48);boss.position.set(0,y,-53);boss.rotation.y=PI
+hero=wizard();boss=player(true);world.add(boss);boss.scale.setScalar(1.48);boss.position.set(0,y,-53);boss.rotation.y=PI
 portal=group(world,0,y+1.65,-53);portal.visible=false
 for(let j=0;j<3;j++)ring(portal,[cyan,0xce7aff,light][j],0,0,0,1.45+j*.13).rotation.x=0
 aura(portal,0x62edff,0,0,0,6);for(let i=0;i<12;i++)gem(portal,light,1.6*sin(i*PI/6),1.6*cos(i*PI/6),0,.105)
@@ -132,7 +135,8 @@ life--;imm=1.35;beep(190,42,.35)
 if(!life){life=5;enemyHP=level?10:6;shots.forEach(s=>world.remove(s.m));shots=[];say('Возвращение к контрольной точке');fall=true}
 if(fall)respawn();updateHUD()}
 function bolt(bad,angle=0){
-let a=bad?boss:hero,b=bad?hero:boss,m=group(world),c=bad?red:cyan
+if(bad)bossSpell=time
+let a=bad?boss:hero,b=bad?hero:boss,m=group(world),c=bad?0xabff39:cyan
 gem(m,c,0,0,0,.205);aura(m,c,0,0,0,1.2)
 m.position.copy(a.position);m.position.y+=bad?1:1.55
 let v=b.position.clone().sub(a.position);v.y=0
@@ -176,7 +180,7 @@ for(let s of [...shots]){
 let u=s.m.position;u.addScaledVector(s.v,dt);s.ttl-=dt
 if(s.bad&&Math.hypot(u.x-p.x,u.z-p.z)<.53&&u.y>p.y&&u.y<p.y+2){hurt();s.ttl=0}
 if(!s.bad&&mode==='boss'&&Math.hypot(u.x-boss.position.x,u.z-boss.position.z)<.93){
-s.ttl=0;enemyHP--;beep(500,950)
+s.ttl=0;enemyHP--;bossHit=time;beep(500,950)
 if(!enemyHP){mode=level?'portal':'escape';escape=time+1.25;portal.visible=!!level;boss.visible=!level;shots.forEach(t=>{t.ttl=0;t.bad=false});say(level?'Дрызд повержен!':'Дрызд ускользает!')}
 updateHUD()}
 if(s.ttl<=0){world.remove(s.m);shots.splice(shots.indexOf(s),1)}}
@@ -219,6 +223,11 @@ height+=(platforms[last].y+Math.max(0,p.y-platforms[last].y)*.36-height)*(1-Math
 cam.position.set(p.x*(battle?.52:.81),height+(battle?6.7:level?6.1:5),battle?Math.max(-44,p.z+7):p.z+7)
 cam.rotation.x=battle?-.53:level?-.49:-.375
 flakes.position.set(p.x,p.y+sin(time*.7)*.7,p.z)
+if(boss.visible){
+ const active=mode==='boss'
+ boss.actor.detail(false)
+ boss.actor.pose({t:time,hp:enemyHP,hit:time-bossHit,cast:time-bossSpell,run:active?.52*abs(cos(time*1.27)):0,dodge:active?sin(time*1.27):0})
+}
 rend.render(scene,cam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame)
 function software(){
@@ -234,6 +243,7 @@ function shine(x,y,r,col){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorSt
 let yellow='#ffd26d',blue='#6bfaff'
 function figure(obj,bad){
 let {x,y,z}=obj.position,[u,v,k]=proj(x,y,z);if(!obj.visible||k<0)return
+if(bad&&flatActor(c,obj,u,v,k*obj.scale.x,0))return
 c.save();c.translate(u,v);c.scale(k*obj.scale.x/100,k*obj.scale.x/100)
 let base=bad?'#ae2457':level?'#138b85':'#3456d5',edge=bad?'#420f37':level?'#063846':'#23195f',tip=bad?'#ff3656':blue,cloth=grad(-44,0,44,0,edge,base,base,edge)
 for(let s of [-1,1]){oval('#21152f',s*17,-12+sin(obj.children[0].rotation.x)*s*10,13,13);oval(cloth,s*36,-79,14,24)}
@@ -294,7 +304,7 @@ if(shadow.visible&&abs(shadow.position.y-y)<.1){let [l,t,m]=proj(...shadow.posit
 if(i===10){figure(boss,true);if(portal.visible){let [l,t,m]=proj(...portal.position.toArray());shine(l,t,3*m,'#72ffffdd');for(let r of [1.4,1.58,1.7])oval(blue,l,t,r*m,r*m,4)}}
 for(let tr of traps)if(tr.y===y){let [l,t,m]=proj(...tr.q.position.toArray());shine(l,t,1.1*m,'#ff2449aa');if(tr.type===1)rect('#ff254e',l-m*a,t-m*.08,m*W,m*.16);else{star(l,t,m*.78,'#ff194e');oval('#ff9687',l,t,m*.54,m*.28,2)}}
 }
-for(let s of shots){let [l,t,m]=proj(...s.m.position.toArray());if(m>0){shine(l,t,m*.75,s.bad?'#ff2244cc':'#55ffffcc');oval(s.bad?'#ff3355':blue,l,t,m*.18,m*.18)}}
+for(let s of shots){let [l,t,m]=proj(...s.m.position.toArray());if(m>0){shine(l,t,m*.75,s.bad?'#9b37ffcc':'#55ffffcc');oval(s.bad?'#aeff36':blue,l,t,m*.18,m*.18)}}
 for(let i=0;i<68;i++)star(w*(.5+.49*sin(i*983)),h*(.5+.46*cos(i*63+time*.13)),1+2*abs(sin(i+time)),'#fff1a7')
 figure(hero,false)}
 return {render,setPixelRatio(){},setSize(a,b){canvas.width=w=a;canvas.height=h=b}}

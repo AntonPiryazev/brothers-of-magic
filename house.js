@@ -1,10 +1,11 @@
-import {prepare,castPower,interact,subtitles} from './quest.js'
-import {panel} from './hud.js'
+import {dialogue} from './voices.js'
+import {prepare,castPower,interact} from './quest.js?v=5'
+import {panel} from './hud.js?v=5'
 import {trapSound} from './effects.js?v=4'
-import {paintScene} from './canvas.js?v=4'
+import {paintScene} from './canvas.js?v=5'
 import * as T from './three.js'
 import {room,spawn,move,inside,boom,clamp,names,step,targetFor,activate,speed} from './climb.js?v=4'
-import {buildManor} from './manor.js?v=4'
+import {buildManor} from './manor.js?v=5'
 const {sin,cos,hypot,PI}=Math,$=s=>document.querySelector(s),V=T.Vector3
 const delta=(x,y)=>Math.atan2(sin(y-x),cos(y-x))
 // Crossfade two independently looping tracks. Pausing also silences event music.
@@ -28,7 +29,7 @@ function score(index,on,dt){
 }
 export function house(api){
  const {cam,rend,hero,boss,canvas,tone,show,finish,spell}=api
- let map,h,view,yaw=0,pitch=.32,manual=0,dist=5.6,smoothY=0,nextYaw=0,clock=0,expire=0,drag,acc=0,walk=0,cd=0,shots=[],bossHP=6,enemy=1.6,won=0
+ let map,h,view,yaw=0,pitch=.32,manual=0,dist=5.6,smoothY=0,nextYaw=0,clock=0,expire=0,drag,acc=0,cd=0,shots=[],bossHP=6,enemy=1.6,won=0
  let lesson='',quality=1,wasFire=false,castQueued=false
  const touch=matchMedia('(pointer:coarse)').matches
  const qualityMenu=$('#quality')
@@ -41,6 +42,7 @@ export function house(api){
      rend.shadowMap.enabled=quality>0
    }
    view?.quality(quality)
+   hero.actor.detail(quality>1);boss.actor.detail(quality>1)
  }
  qualityMenu.onchange=()=>{
    quality=Number(qualityMenu.value);tune()
@@ -48,8 +50,11 @@ export function house(api){
  }
  window.addEventListener('resize',tune)
  const blocks=()=>map.blocks.concat(view.walls)
- let scene=0,queue=[],nextStep=0,nextAmbience=0,shake=0,spoken=false
- const seen=new Set(),arm=boss.children[3]
+ let scene=0,queue=[],nextStep=0,nextAmbience=0,shake=0,death=0
+ const seen=new Set(),voice=dialogue(api)
+ let cues={},pace=0,stride=0,slip=0,lastAir=0,lastJump=0,lastCall=-5
+ const age=key=>clock-(cues[key]??-20)
+ const mark=key=>cues[key]=clock
  const ui=panel({power,skip,tone,say,resetInput:api.resetInput})
  function sound(dt=0){
    let q=map.quest,n=map.n,index=n
@@ -62,21 +67,15 @@ export function house(api){
    }
    let on=api.sound()&&!ui.busy()
    score(index,on,typeof dt==='number'?dt:0)
-   if(!on&&spoken)quiet()
  }
- function quiet(){if(spoken)window.speechSynthesis?.cancel();spoken=false}
- function speak(line){
-   const synth=window.speechSynthesis
-   const voice=synth?.getVoices().find(v=>v.localService&&/^ru/i.test(v.lang))
-   if(!voice||!api.sound())return
-   quiet()
-   let u=new SpeechSynthesisUtterance(line);u.lang='ru-RU';u.voice=voice;u.rate=1.13;u.pitch=.74
-   synth.speak(u);spoken=true
+ $('#listen').onclick=()=>{
+   if(!scene)return
+   api.unlock();scene=4.35;voice.play(map.n,9)
  }
- function power(k){if(!map.roof&&!scene&&!won&&!ui.busy())queue.push(k)}
+ function power(k){if(!map.roof&&!scene&&!death&&!won&&!ui.busy())queue.push(k)}
  function skip(){
    if(!scene&&!map.quest?.scene)return
-   scene=0;map.quest.scene=0;ui.hide();quiet();boss.visible=false;arm.rotation.x=0;boss.rotation.z=0
+   scene=0;map.quest.scene=0;ui.hide();voice.stop();boss.visible=false;boss.rotation.z=0
    shake=.26;h.buffer=0;castQueued=false
    effect(['break','fly','flask','ray','junk'][map.n])
    if(!map.n)ui.teach()
@@ -86,6 +85,7 @@ export function house(api){
  function action(){
    let a=interact(map,h)
    if(!a)return false
+   mark("use");voice.play(a==="scroll"?"found":"solved",3)
    if(a==='scroll'){ui.collect('s');ui.journal(map.n)}
    else if(a==='orbit')ui.puzzle()
    else{
@@ -105,12 +105,14 @@ export function house(api){
    $('#progress').hidden=map.roof
  }
  function enter(n){
+   cues={};pace=stride=slip=lastAir=death=0;mark('enter')
+   $('#knocked').hidden=true
    view?.dispose()
-   quiet();scene=0;ui.hide();queue=[];castQueued=wasFire=false;nextStep=nextAmbience=shake=0
+   voice.stop();scene=0;ui.hide();queue=[];castQueued=wasFire=false;nextStep=nextAmbience=shake=0
    map=prepare(room(n));view=buildManor(map);tune()
    view.live.add(hero,boss);boss.visible=map.roof
-   hero.scale.setScalar(.85);hero.traverse(o=>{if(o.isMesh)o.castShadow=true})
-   arm.rotation.x=0;boss.rotation.z=0;boss.scale.setScalar(1.43);boss.position.set(0,0,-6);boss.rotation.y=PI
+   hero.scale.setScalar(.835)
+   boss.rotation.z=0;boss.scale.setScalar(1.43);boss.position.set(0,0,-6);boss.rotation.y=PI
    h=spawn(map);ui.bind(map,h);hero.rotation.y=0
    yaw=nextYaw=manual=smoothY=0;pitch=map.roof?.46:.36;dist=6
    cd=0;shots=[];bossHP=6;enemy=1.9;won=0;lesson=''
@@ -126,10 +128,16 @@ export function house(api){
    if(h.last%5===0)manual=0
  }
  function damage(fall=false){
-   if(won||(!fall&&h.immune>0))return
+   if(death||won||(!fall&&h.immune>0))return
    h.immune=1.6;tone(174,38,.36);h.life--
    $('#veil').animate([{boxShadow:'inset 0 0 100px #ff255b'},{boxShadow:'inset 0 0 0 transparent'}],{duration:490})
-   if(!h.life){enter(map.n);say('Возвращение к началу этажа');return}
+   mark('hit');voice.play(fall?'land':'hurt',5)
+   if(!h.life){
+     $('#knocked img+img').hidden=!map.roof
+     $('#knocked').lastChild.textContent=map.roof?'Дрызд одолел Джона · Ещё попытка':'Джон упал · Возвращение к началу этажа'
+     death=.66;mark('dead');api.resetInput();hud()
+     $('#knocked').hidden=false;return
+   }
    if(fall)say('Сильный удар при падении',1.25)
    hud()
  }
@@ -137,25 +145,29 @@ export function house(api){
    if(e==='scene'){
      if(!seen.has(map.n)){
        seen.add(map.n);scene=4.35;ui.show();boss.visible=true;api.resetInput()
-       tone(80,370,.53);speak(subtitles[map.n])
+       tone(80,370,.53);voice.play(map.n,9)
      }
      return
    }
-   if(e==='bonus'){if(p.bonus===1)ui.collect('r');return}
+   if(e==='bonus'){if(p.bonus===1){ui.collect('r');mark('pickup');voice.play('found',3)};return}
    if(e==='collapse'){effect('break');return}
    if(e==='flood')return damage()
    if(e==='exit')return enter(map.n+1)
    if(e==='fall'||e==='hit')return damage(e==='fall')
-   if(e==='jump')return tone(220,560,.18)
-   if(e==='potion')return tone(530,1330,.5)
+   if(e==='jump'){
+     mark('jump')
+     if(clock-lastJump>2){voice.play((h.last%2)?'effort':'hop');lastJump=clock}
+     return tone(220,560,.18)
+   }
+   if(e==='potion'){mark('pickup');voice.play('wonder',3);return tone(530,1330,.5)}
    if(e==='land'){
      hud();aim()
      if(p.i===0){manual=0;nextYaw=0;say('Вернись к началу у первой опоры.');return}
      if(p.slick)say('Скользко! Тормози встречным движением.',2.1)
      if(p.trap==='break')say('Доски трещат! Прыгай!',1.28)
      if(!map.n){
-       if(p.i===1){say('Часы шепчут «Подними комод, Джон!»',3.1);speak('Подними комод, Джон!')}
-       if(p.i===10){say('Часы бьют полдень. Берегись шкафа!');speak('Берегись шкафа!')}
+       if(p.i===1){say('Часы шепчут «Подними комод, Джон!»',3.1)}
+       if(p.i===10){say('Часы бьют полдень. Берегись шкафа!')}
        if(p.i===2)say((touch?'Кнопка ✦':'Нажми F')+' временно обезвредит ближайшую ловушку.',4)
        if(p.i===5)say(touch?'Поверни камеру пальцем.':'Поверни камеру мышью с зажатой кнопкой.')
      }
@@ -165,6 +177,10 @@ export function house(api){
    }
  }
  function cast(bad=false){
+   if(bad){
+     mark('enemyCast')
+     if(clock-lastCall>4){voice.play(bossHP>=5?'laugh':'shoot',2);lastCall=clock}
+   }else{mark('cast');cues.style=0}
    let source=bad?boss.position:new V(h.x,h.y,h.z)
    let o=source.clone();o.y+=bad?1.36:1.24
    let goal,target
@@ -175,7 +191,7 @@ export function house(api){
      target=targetFor(map,h)
      goal=target?new V(target.x,target.y+.54,target.z):o.clone().add(new V(-sin(h.dir),0,-cos(h.dir)))
    }
-   const m=spell(view.live,bad);m.position.copy(o);view.trail(m,bad)
+   const m=spell(view.live,bad);m.position.copy(o);view.trail(m,bad);cues[bad?"orb":"bolt"]=m
    shots.push({m,bad,target,v:goal.sub(o).normalize().multiplyScalar(bad?5.8:18),ttl:2.4})
    tone(bad?300:740,bad?74:240)
  }
@@ -201,7 +217,11 @@ export function house(api){
      }else if(s.bad&&hypot(h.x-p.x,h.z-p.z)<.56&&p.y>h.y&&p.y<h.y+1.94){
        s.ttl=0;damage()
      }else if(map.roof&&!s.bad&&hypot(boss.position.x-p.x,boss.position.z-p.z)<.93&&p.y<3.4){
-       s.ttl=0;bossHP--;hud();tone(500,950,.16)
+       s.ttl=0;bossHP--;mark('enemyHit')
+       if(!bossHP)voice.play('loss',8)
+       else if(bossHP===1)voice.play('panic',5)
+       else if(bossHP===3||bossHP===5)voice.play('ouch',4)
+       hud();tone(500,950,.16)
        if(!bossHP){won=1.4;say('Дрызд побеждён!');return}
      }
      if(s.ttl<=0||Math.max(Math.abs(p.x),Math.abs(p.z))>map.bound||(!t&&map.blocks.some(b=>b.on&&p.y<b.y&&p.y>b.y-b.h&&inside(b,p.x,p.z)))){
@@ -211,8 +231,12 @@ export function house(api){
  }
  function tick(dt,input){
    if(ui.busy())return
+   if(death){
+     clock+=dt;death-=dt
+     if(death<=0){enter(map.n);say('Возвращение к контрольной точке');voice.play('back',4)}
+     return
+   }
    if(scene){
-     if(!spoken&&scene>4.05&&api.sound()&&!map.quest.triedSpeech){speak(subtitles[map.n]);map.quest.triedSpeech=true}
      scene-=dt
      map.quest.scene=1-scene/4.35
      if(scene<=0)skip()
@@ -221,7 +245,7 @@ export function house(api){
    clock+=dt;shake=Math.max(0,shake-dt)
    if(won){
      boss.position.x+=dt*6;boss.position.y+=dt*3;boss.rotation.y+=dt*5
-     if((won-=dt)<=0){won=1e6;finish(ui.stats())}
+     if((won-=dt)<=0){won=1e6;finish(ui.stats());voice.play('win',9)}
      return
    }
    if(clock>expire)$('#toast').textContent=''
@@ -236,13 +260,17 @@ export function house(api){
      const result=castPower(map,h,k,dx,dz)
      if(result)say(result,1.3)
      if(q.cast===h.time){
+       cues.bolt=null;mark('cast');cues.style=k+1
+       voice.play(['lift','ice','dash','shield'][k],3)
        tone([338,1380,560,245][k],[1190,620,66,890][k],[.52,.36,.19,.61][k])
        if(k===2)effect('dash')
      }
    }
    queue.length=0
    move(map,h,dx,dz,dt,event)
-   if(old!==map||scene)return
+   if(old!==map||scene||death)return
+   if(h.ground&&lastAir<0){mark('land');cues.hard=lastAir < -12.7}
+   lastAir=h.vy
    if(q&&q.absorb>h.time-dt*1.1)tone(972,190,.32)
    if(q?.bridge>=0&&h.time-q.bridge>=1.8&&!q.crash){q.crash=true;effect('break');shake=.38}
    if(h.ground&&(x||z)&&h.time>nextStep){
@@ -266,22 +294,39 @@ export function house(api){
    if(h.boost>0&&lesson!==Math.ceil(h.boost)){
      lesson=Math.ceil(h.boost);say('Зелье прыгучести  ·  '+lesson+' с',1)
    }
-   walk+=dt*13
+   const speedNow=movementRatio(h)
+   pace+=(speedNow-pace)*(1-Math.exp(-dt*13))
+   stride+=dt*(5+pace*9)
+   let offBalance=h.ground?.slick&&h.vx*dx+h.vz*dz<.2&&speedNow>.3||h.ground?.trap==='break'&&h.ground.warning
+   slip+=((offBalance?1:0)-slip)*(1-Math.exp(-dt*12))
    hero.rotation.y+=delta(hero.rotation.y,h.dir)*(1-Math.exp(-dt*19))
-   hero.children[0].rotation.x=!h.ground ? .64:(x||z)?sin(walk)*.71:0
-   hero.children[1].rotation.x=-hero.children[0].rotation.x
+ }
+ function movementRatio(h){return Math.min(1,hypot(h.vx,h.vz)/speed)}
+ function act(){
+   let a=scene?map.quest.scene||.001:0,t=scene?4.35-scene:clock
+   $('#listen').hidden=!scene||voice.available
+   const win=won>0&&won<2?1.4-won:0
+   if(hero.visible)hero.actor.pose({t,run:pace,phase:stride,air:!h.ground,vy:h.vy,jump:age('jump'),land:age('land'),hard:cues.hard,
+     hit:age('hit'),cast:age('cast'),style:cues.style,enter:age('enter'),dead:age('dead'),pickup:age('pickup'),use:age('use'),win,slip,speech:voice.mouth(0)})
+   hero.actor.link(age('cast'),cues.bolt,t)
+   if(boss.visible){
+     boss.actor.detail(scene?quality>0:quality>1)
+     boss.actor.pose({t,scene:a,run:scene||won?0:Math.abs(cos(h.time*1.27)),hit:age('enemyHit'),cast:age('enemyCast'),
+       hp:bossHP,win,dodge:scene?0:sin(h.time*1.27),speech:voice.mouth(1)})
+     boss.actor.link(age('enemyCast'),cues.orb,t)
+   }
  }
  function camera(d){
    if(scene){
-     let a=map.quest.scene,k=Math.max(.001,Math.min(1,a*8,(1-a)*7)),base=map.y*.56
-     boss.scale.setScalar(1.55*k)
-     boss.position.set(0,base+.14*Math.abs(sin(19*a)),-5)
+     let a=map.quest.scene,k=Math.max(.001,Math.min(1,a*8,(.77-a)*10)),base=map.y*.56
+     boss.scale.setScalar(1.47*k)
+     boss.position.set(0,base+1.86*(1-k)+.14*Math.abs(sin(19*a)),-5)
      boss.rotation.y=PI+.29*sin(a*7)+(1-k)*4;boss.rotation.z=.09*sin(a*23)
-     arm.rotation.x=1.6*sin(a*PI)
+
      hero.visible=false
-     cam.position.set(1.7-3*a,base+1.8,cam.aspect<1?1.7:-.2-a*.59)
-     cam.lookAt(0,base+1.78,-5);cam.fov=56
-     if(a>.65){
+     cam.position.set(1.7-3*a,base+1.8,cam.aspect<1?1.12:-.17-a*.37)
+     cam.lookAt(0,base+2.09,-5);cam.fov=56
+     if(a>.74){
        const n=map.n,top=[2.5,8,2,6,map.y-2][n]
        cam.position.set(n===4?4:5,top+3,n===4?-1:7)
        cam.lookAt(0,top,n===4?8:-1.6);cam.fov=62
@@ -301,7 +346,7 @@ export function house(api){
    cam.rotation.set(-pitch,yaw,0,'YXZ')
    cam.fov=(cam.aspect<1?80:65)+Math.max(0,3.8-dist)*5
    cam.updateProjectionMatrix()
-   hero.visible=dist>1.46&&(h.immune<0||sin(clock*26)>-.4)
+   hero.visible=dist>1.46
  }
  function down(e){if(scene||drag||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}
  function pan(e){
@@ -333,14 +378,14 @@ export function house(api){
      let under=map.blocks.filter(p=>p.on&&p.y<h.y+.025&&inside(p,h.x,h.z)).sort((a,b)=>b.y-a.y)[0]
      let meter=$('#stride')
      meter.hidden=map.roof
-     let run=Math.min(1,hypot(h.vx,h.vz)/speed)
+     let run=movementRatio(h)
      meter.style.setProperty('--run',run*100+'%')
      meter.classList.toggle('ready',run>.92)
      view.shadow.visible=!!under
      if(under)view.shadow.position.set(h.x,under.y+.05,h.z)
-     ui.update();camera(d);view.render(h.time,h);if(rend.isWebGLRenderer)rend.render(view.scene,cam);else paintScene(canvas,view.scene,cam)
+     voice.update(d,paused,won>2);ui.update();camera(paused?0:d);act();view.render(h.time,h);if(rend.isWebGLRenderer)rend.render(view.scene,cam);else paintScene(canvas,view.scene,cam)
    },
-   dispose(){ui.dispose();quiet();window.removeEventListener('resize',tune);$('#stride').hidden=true
+   dispose(){ui.dispose();voice.stop();hero.actor.dispose();boss.actor.dispose();window.removeEventListener('resize',tune);$('#stride').hidden=true
      qualityMenu.onchange=null;document.removeEventListener('visibilitychange',sound);score(-1,false);view.dispose();canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;$('#progress').hidden=true}
  }
 }

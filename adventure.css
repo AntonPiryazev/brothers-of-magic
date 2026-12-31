@@ -47,3 +47,61 @@
  .john #touch{left:2%;right:2%}
  .john #touch button{width:55px;height:55px}
 }
+
+/* Portraits share their models' colour palettes. */
+.john #face svg{display:none}
+.john #face{background:center/cover url(portrait0.webp),radial-gradient(#ffe49e,#605196 60%,#1c153c)}
+.medal{width:62px;height:62px;border:2px solid #ffc669;box-shadow:0 2px 6px #170f2b88;border-radius:50%;background:radial-gradient(#9673ca,#322055)}
+.medal[src*="portrait1"]{background:radial-gradient(#8cdf75,#473760 66%,#160f20);border-color:#b0ec79}
+#enemyFace{position:absolute;right:calc(100% + 10px);top:8px}
+#scene .medal{float:left;margin:0 18px 4px 0;width:78px;height:78px}
+#scene div{text-align:left}
+#scene strong{color:#caff90}
+#listen{position:absolute;left:3vw;bottom:2vh;width:auto;height:auto;padding:7px 14px;border:1px solid #c8ef94;border-radius:18px}
+#triumph img{width:90px;height:90px;margin:0 6px 12px}
+#triumph img+img{filter:saturate(.55);transform:rotate(12deg)}
+#knocked,#caption{pointer-events:none;position:absolute;display:flex;align-items:center;gap:8px;left:3%;top:calc(3% + 80px);max-width:90%;font:bold 16px Georgia;color:#ffefb9;border:1px solid #fac681;border-radius:26px;padding:4px 14px 4px 4px;background:#1f1437df;text-shadow:0 1px 3px #000;z-index:3}
+#knocked{top:43%;left:50%;transform:translateX(-50%);width:max-content}
+#knocked img{filter:saturate(.25)}
+#knocked img+img{filter:none}
+#caption:before{content:'';border-radius:50%;width:32px;height:32px;background:center/cover url(portrait0.webp),#364d92}
+#caption.villain:before{background:center/cover url(portrait1.webp),#573777}
+#caption.villain{border-color:#a9fa91;color:#d9ffab}
+body:has(#knocked:not([hidden])) #caption{display:none}
+@media(pointer:coarse),(max-width:760px){
+ #enemyFace{width:44px;height:44px;top:3px;right:100%}
+ #scene .medal{width:58px;height:58px;margin-right:10px}
+ #caption{font-size:13px;top:calc(3% + 63px)}
+ #triumph img{width:54px;height:54px;margin-bottom:3px}
+}
+@media(max-width:540px){
+ #caption{top:21%}
+ #enemyFace{top:0;right:100%}
+}
+@media(max-height:500px){
+ #scene .medal{width:44px;height:44px}
+ #scene div{font-size:16px}
+ #triumph img{width:37px;height:37px}
+}
+
+.john #toast:not(:empty){bottom:auto;top:calc(3% + 118px);font-size:14px;max-width:49vw}
+#scene div{border-radius:29px;padding:8px 17px 8px 9px;background:linear-gradient(100deg,#191030e0,#100c24a3);border:1px solid #ffe28956}
+#scene .medal{margin:0 12px 0 0;width:64px;height:64px}
+#scene div:after{content:'';display:block;clear:both}
+#scene{padding-bottom:9vh}
+#triumph:not([hidden])~#details{display:none}
+@media(max-width:760px),(pointer:coarse){
+ .john #toast:not(:empty){top:calc(3% + 85px);font-size:13px}
+ #scene .medal{width:48px;height:48px}
+}
+@media(max-width:540px){
+ .john #toast:not(:empty){top:27%;max-width:90vw}
+ #caption{top:20%}
+ #scene div{font-size:16px}
+}
+@media(max-height:500px){
+ .john #toast:not(:empty){top:calc(3% + 71px);font-size:12px;max-width:50vw}
+ #scene{padding-bottom:14vh}
+ #scene div{max-width:80%;font-size:15px}
+ #scene .medal{width:37px;height:37px}
+}
