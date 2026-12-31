@@ -1,10 +1,10 @@
 import {dialogue} from './voices.js'
 import {prepare,castPower,interact} from './quest.js?v=5'
-import {panel} from './hud.js?v=6'
+import {panel} from './hud.js?v=7'
 import {trapSound} from './effects.js?v=4'
 import {paintScene} from './canvas.js?v=6'
 import * as T from './three.js'
-import {room,spawn,move,inside,boom,clamp,names,step,targetFor,activate,speed} from './climb.js?v=4'
+import {room,spawn,move,inside,boom,clamp,names,step,targetFor,activate,speed} from './climb.js?v=7'
 import {buildManor} from './manor.js?v=6'
 const {sin,cos,hypot,PI}=Math,$=s=>document.querySelector(s),V=T.Vector3
 const delta=(x,y)=>Math.atan2(sin(y-x),cos(y-x))
@@ -55,7 +55,7 @@ export function house(api){
  let cues={},pace=0,stride=0,slip=0,lastAir=0,lastJump=0,lastCall=-5
  const age=key=>clock-(cues[key]??-20)
  const mark=key=>cues[key]=clock
- const ui=panel({power,skip,tone,say,resetInput:api.resetInput})
+ const ui=panel({testing:api.testing,power,skip,tone,say,resetInput:api.resetInput})
  function sound(dt=0){
    let q=map.quest,n=map.n,index=n
    if(q?.event>=0){
@@ -267,7 +267,7 @@ export function house(api){
      }
    }
    queue.length=0
-   move(map,h,dx,dz,dt,event)
+   move(map,h,dx,dz,dt,event,input.flight)
    if(old!==map||scene||death)return
    if(h.ground&&lastAir<0){mark('land');cues.hard=lastAir < -12.7}
    lastAir=h.vy
@@ -357,9 +357,9 @@ export function house(api){
  }
  canvas.onpointerdown=down;canvas.onpointermove=pan;canvas.onlostpointercapture=()=>drag=null
  document.addEventListener('visibilitychange',sound)
- enter(0)
+ enter(api.start??0)
  return {
-   busy:ui.busy,get won(){return won>0},
+   busy:ui.busy,get floor(){return map.n},get won(){return won>0},
    key(e){
      if(scene&&['Enter','Space'].includes(e.code)){if(!e.repeat)skip();return true}
      if(e.code==='KeyJ'){if(!e.repeat)ui.journal();return true}

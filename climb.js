@@ -169,7 +169,9 @@ export function danger(p,h){
  default:return hypot(u,v)<1.1&&y<1.45
  }
 }
-export function move(map,h,dx,dz,dt,event=()=>{}){
+// A null flight axis preserves normal physics. Zero holds altitude.
+export function move(map,h,dx,dz,dt,event=()=>{},flight=null){
+ const flying=flight!==null
  const prev=h.ground,t=h.time+=dt
  if(map.quest)questTick(map,h,dt,event)
  h.immune-=dt;h.grace-=dt;h.boost-=dt
@@ -183,6 +185,7 @@ export function move(map,h,dx,dz,dt,event=()=>{}){
    }
    if(danger(p,h)==='push'){h.vx+=sin(p.a)*31*dt;h.vz+=cos(p.a)*31*dt}
  }
+ if(flying)h.buffer=h.grace=0
  if(h.buffer>0&&h.grace>0){
    if(!prev&&map.route[h.last].on&&abs(h.y-map.route[h.last].y)<.09)h.y=map.route[h.last].y
    h.vy=h.boost>0?boostJump:jump
@@ -193,10 +196,10 @@ export function move(map,h,dx,dz,dt,event=()=>{}){
  h.buffer-=dt
  if(dx||dz)h.dir=Math.atan2(-dx,-dz)
  const grounded=prev?.on&&h.vy<=0
- const cap=grounded||map.roof?speed:h.cap||3.32
+ const cap=flying?8:grounded||map.roof?speed:h.cap||3.32
  let ax=dx*cap-h.vx,az=dz*cap-h.vz
  const accel=grounded?(prev.slick?(dx||dz?18:6.7):(dx||dz)?27:43):16
- const f=map.roof?1:Math.min(1,accel*dt/(hypot(ax,az)||1))
+ const f=flying||map.roof?1:Math.min(1,accel*dt/(hypot(ax,az)||1))
  h.vx+=ax*f;h.vz+=az*f
  const q=map.quest,extra=q?.dash?Math.min(dt,q.dash)*9:0
  if(extra)q.dash=Math.max(0,q.dash-dt)
@@ -217,7 +220,10 @@ export function move(map,h,dx,dz,dt,event=()=>{}){
    }
  }
  const old=h.y
- h.vy-=gravity*dt;h.y+=h.vy*dt;h.ground=null
+ if(flying)h.vy=flight*7
+ else h.vy-=gravity*dt
+ h.y+=h.vy*dt;h.ground=null
+ if(flying)h.y=Math.min(map.roof?12:map.y+2,h.y)
  for(const p of map.blocks){
    if(!p.on||!inside(p,h.x,h.z,.105))continue
    if(old>=p.y-.01&&h.y<=p.y&&h.vy<=0){
@@ -226,7 +232,8 @@ export function move(map,h,dx,dz,dt,event=()=>{}){
      h.y=p.y-p.h-HEIGHT;h.vy=0
    }
  }
- h.apex=Math.max(h.apex,h.y)
+ if(flying){h.vy=0;h.apex=h.y;h.cap=speed}
+ else h.apex=Math.max(h.apex,h.y)
  const g=h.ground
  if(g){
    const drop=h.apex-h.y;h.apex=h.y

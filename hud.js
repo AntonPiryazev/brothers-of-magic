@@ -9,7 +9,7 @@ const icons=[
 const colors=['#ffd580','#9cfaff','#eda4ff','#92ffbf']
 const intro=['Подними мебель с пером','Останови опору или ловушку на 4 секунды','Ускорься один раз за прыжок','Защита от огня и лучей на 2,5 секунды']
 const store='john-vault-1'
-export function panel({power,skip,tone,say,resetInput}){
+export function panel({power,skip,tone,say,resetInput,testing}){
  let found=new Set(),m,h
  try{found=new Set(JSON.parse(localStorage.getItem(store)||'[]'))}catch{}
  const host=document.createElement('section')
@@ -38,7 +38,7 @@ export function panel({power,skip,tone,say,resetInput}){
    let id=type+m.n
    if(!found.has(id)){
      found.add(id);refresh();m.quest.loot=h.time
-     try{localStorage.setItem(store,JSON.stringify([...found]))}catch{}
+     if(!testing())try{localStorage.setItem(store,JSON.stringify([...found]))}catch{}
      tone(615,1560,.49)
      say(type==='r'?'Древняя руна  ·  '+count('r')+' / 5':'Свиток «'+lore[m.n][0]+'»')
    }

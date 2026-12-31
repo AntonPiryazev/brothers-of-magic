@@ -1,4 +1,4 @@
-import {room,move,spawn,step,range,inside,animate,boom,danger,targetFor,activate} from './climb.js'
+import {HEIGHT,room,move,spawn,step,range,inside,animate,boom,danger,targetFor,activate} from './climb.js'
 import assert from 'node:assert/strict'
 const {hypot}=Math
 // Search take-off points and wait times from each actual landing. No
@@ -167,3 +167,26 @@ for(let n=0;n<5;n++){
  }
 }
 console.log('Run-up, skipped jumps and post-freeze warning OK')
+
+// A neutral developer axis must hover, whereas omitting it restores gravity.
+for(let n=0;n<6;n++){
+ const map=room(n),h=spawn(map)
+ const fly=(axis,ticks)=>{for(let i=0;i<ticks;i++)move(map,h,0,0,step,undefined,axis)}
+ h.buffer=.18
+ fly(1,60)
+ assert(Math.abs(h.y-3.5)<.001)
+ const top=h.y
+ fly(0,120)
+ assert.equal(h.y,top)
+ fly(-1,30)
+ assert(Math.abs(h.y-1.75)<.001)
+ fly(null,70)
+ assert.equal(h.ground,map.route[0])
+ assert.equal(h.y,0)
+ h.x=4;h.z=0
+ fly(1,570)
+ assert(n===5?h.y===12:Math.abs(h.y-(map.y-.35-HEIGHT))<.001)
+ fly(-1,600)
+ assert.equal(h.y,0)
+}
+console.log('Flight, hover, ceiling, descent and gravity OK')

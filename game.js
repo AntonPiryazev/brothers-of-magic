@@ -1,7 +1,8 @@
 import {player} from './players.js?v=6'
 import {flatActor} from './canvas.js?v=6'
 let bossSpell=-10,bossHit=-10
-import {house} from './house.js?v=6'
+import {house} from './house.js?v=7'
+import {developer} from './developer.js?v=7'
 let john,castTap=false
 import * as T from './three.js'
 const $=s=>document.querySelector(s),canvas=$('canvas'),rend=(canvas.getContext('webgl2',{antialias:true})||canvas.getContext('webgl',{antialias:true}))?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3
@@ -89,7 +90,19 @@ $('#enemyFace').hidden=mode!=='boss';$('#hp').hidden=mode!=='boss';$('#bar').sty
 $('#life').innerHTML=Array.from({length:5},(_,i)=>'<svg viewBox="0 0 24 22"><path stroke="#ffce87" stroke-width="1.4" fill="'+(life>i?'#fb365e':'#271736')+'" d="M12 21C9 18 1 13 1 7Q2 -3 12 4Q22 -3 23 7C23 13 15 18 12 21Z"/><path stroke="#fff9" fill="none" stroke-width="2" d="M5 8Q5 4 9 6"/></svg>').join('')
 }
 function say(s){$('#toast').textContent=s;expire=time+2.2}
-function reset(n){
+function clearInput(){
+ keys={};casting=false;joy=[0,0];buffer=0;castTap=false
+ $('#stick').style.transform=''
+ dev.release()
+}
+const dev=developer({
+ current:()=>({level,stop:john?john.floor:cp}),
+ travel:reset,clearInput
+})
+function reset(n,start=0){
+clearInput()
+$('#knocked').hidden=true
+$('#toast').textContent=''
 if(!john)boss?.actor?.dispose();john?.dispose();john=null;bossHit=bossSpell=-10;$('#triumph').hidden=true;buffer=0;castTap=false
 if(rend.shadowMap){rend.shadowMap.enabled=!n;rend.shadowMap.type=T.PCFSoftShadowMap}
 document.body.classList.toggle('john',!n)
@@ -98,11 +111,11 @@ if(world){world.traverse(v=>{if(v.isInstancedMesh)v.dispose()});scene.remove(wor
 world=group(scene);build=group(world);level=n;time=0;life=5;enemyHP=n?10:6;mode='run';platforms=[];traps=[];shots=[];cp=0;cool=walk=0;casting=false;keys={};joy=[0,0]
 if(!n){
  hero=player();boss=player(true)
- john=house({cam,rend,hero,boss,canvas,unlock(){enabled=true;init();$("#waves").setAttribute("d","M15 8Q19 12 15 16M18 5Q25 12 18 19")},audible:()=>enabled&&!!ctx&&!document.hidden,tone:beep,audio:()=>ctx,
- sound:()=>enabled&&!!ctx&&!dlg.open&&!document.hidden,
+ john=house({start,testing:()=>dev.active,cam,rend,hero,boss,canvas,unlock(){enabled=true;init();$("#waves").setAttribute("d","M15 8Q19 12 15 16M18 5Q25 12 18 19")},audible:()=>enabled&&!!ctx&&!document.hidden,tone:beep,audio:()=>ctx,
+ sound:()=>enabled&&!!ctx&&!dlg.open&&!dev.paused&&!document.hidden,
  show:(hp,roof,enemy)=>{life=hp;mode=roof?'boss':'run';enemyHP=enemy;updateHUD()},
  spell:(p,bad)=>{let m=group(p),c=bad?0xa9ff34:cyan;gem(m,c,0,0,0,.205);aura(m,bad?0x972dff:cyan,0,0,0,1.28);return m},
- resetInput:()=>{keys={};casting=false;joy=[0,0];buffer=0;castTap=false},
+ resetInput:clearInput,
  finish:stats=>{$('#triumph').hidden=false;modal('Дом Джона пройден',stats+'. Дрызд кричит «Ты мне за это ответишь!» и улетает на соседнюю крышу. Джон улыбается. «Есть! Фред, теперь ты!»','Играть за Фреда',()=>reset(1));$('#retry').hidden=false}})
  return
 }
@@ -124,7 +137,9 @@ for(let j=0;j<3;j++)ring(portal,[cyan,0xce7aff,light][j],0,0,0,1.45+j*.13).rotat
 aura(portal,0x62edff,0,0,0,6);for(let i=0;i<12;i++)gem(portal,light,1.6*sin(i*PI/6),1.6*cos(i*PI/6),0,.105)
 shadow=cone(world,0x281339,0,0,0,.45,.012);shadow.material=mats.sh??=new T.MeshBasicMaterial({color:0x240e48,transparent:true,opacity:.48})
 flakes=group(world);for(let i=0;i<85;i++)gem(flakes,i%3?light:cyan,Math.random()*13-6.5,Math.random()*9-3,-Math.random()*19+4,.016+Math.random()*.018)
-respawn();imm=0;say('');updateHUD()
+cp=start
+if(cp===10){mode='boss';delay=1.3}
+respawn();height=hero.position.y;imm=0;say('');updateHUD()
 }
 function respawn(){let a=platforms[cp];hero.position.set(a.x,a.y,a.z+(cp===10?3:0));last=ground=cp;vy=buffer=0;grace=.12;imm=1.2}
 function beep(f,end,d=.16){
@@ -154,13 +169,22 @@ boss.position.x+=dt*6;boss.position.y+=dt*3;boss.rotation.y+=dt*5
 if(time>escape)modal('Побег Дрызда','Джон ранил помощника Пожирателя, но Дрызд успел перелететь на крышу соседнего дома. Теперь за ним отправляется Фред.','Играть за Фреда',()=>reset(1))
 return}
 let x=joy[0]+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),z=joy[1]+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),r=Math.max(1,Math.hypot(x,z))
-if(buffer>0&&grace>0){vy=9.6;ground=-1;grace=buffer=0;beep(270,810,.25)}
+if(!dev.flying&&buffer>0&&grace>0){vy=9.6;ground=-1;grace=buffer=0;beep(270,810,.25)}
 p.x+=x/r*6.9*dt;p.z+=z/r*6.9*dt
 if(cp===10){p.x=T.MathUtils.clamp(p.x,-6,6);p.z=T.MathUtils.clamp(p.z,-55,-45)}
+else if(dev.flying){p.x=T.MathUtils.clamp(p.x,-6,6);p.z=T.MathUtils.clamp(p.z,-55,3)}
 if(x||z)hero.rotation.y=Math.atan2(-x,-z)
 walk+=dt*13;hero.children[0].rotation.x=ground<0?.65:(x||z)?sin(walk)*.7:0;hero.children[1].rotation.x=-hero.children[0].rotation.x
 hero.visible=imm<=0||sin(time*28)>-.3
-let old=p.y;vy-=24*dt;p.y+=vy*dt;ground=-1;shadow.visible=false
+let old=p.y
+if(dev.flying){
+ vy=0;grace=buffer=0
+ p.y=T.MathUtils.clamp(p.y+dev.axis(keys)*7*dt,a.y,cp===10?a.y+9:8)
+ // Use the surface below Fred for fall recovery when switching flight off.
+ const below=platforms.findIndex(f=>abs(p.x-f.x)<=f.w/2+.1&&abs(p.z-f.z)<=f.d/2+.1&&p.y>=f.y)
+ if(below>=0)last=below
+}else{vy-=24*dt;p.y+=vy*dt}
+ground=-1;shadow.visible=false
 for(let [i,f] of platforms.entries()){
 if(abs(p.x-f.x)>f.w/2+.1||abs(p.z-f.z)>f.d/2+.1)continue
 if(old>=f.y-.001){shadow.visible=true;shadow.position.set(p.x,f.y+.056,p.z)
@@ -168,7 +192,7 @@ if(vy<=0&&p.y<=f.y){p.y=f.y;vy=0;ground=i;grace=.11;last=i
 if(i===5&&!cp){cp=i;life=5;say('✦  Контрольная точка  ✦');beep(520,1150,.5);updateHUD()}
 if(i===10&&cp!==10){cp=10;mode='boss';life=5;delay=time+1.3;shots.forEach(s=>world.remove(s.m));shots=[];updateHUD();say('Дрызд · Помощник Пожирателя')}
 }}}
-if(p.y<platforms[last].y-4||p.z>3.6)hurt(true)
+if(!dev.flying&&(p.y<platforms[last].y-4||p.z>3.6))hurt(true)
 for(let {q,x,y,z,type} of traps){
 if(type===1){q.position.z=z+sin(time*2)*.75;q.position.y=y+.34;if(abs(p.x-x)<2&&abs(p.z-q.position.z)<.27&&abs(p.y-y)<.46)hurt()}
 else{q.position.x=x+sin(time*2.35+z)*1.48;q.position.y=y+.6+(type===2?.55*sin(time*4):0);q.rotation.y=time*4;if(Math.hypot(p.x-q.position.x,p.z-z)<.7&&abs(p.y+.5-q.position.y)<1)hurt()}}
@@ -188,7 +212,7 @@ if(mode==='portal'){portal.rotation.z=time;if(Math.hypot(p.x,p.z+53)<1.55)modal(
 }
 let dlg=$('dialog')
 function modal(title,msg,button,action){
-keys={};casting=false;joy=[0,0];$('#stick').style.transform=''
+clearInput()
 $('#headline').textContent=title;$('#story').textContent=msg;$('#go').textContent=button;$('#retry').hidden=!!action
 $('#go').onclick=()=>{dlg.close();action?.()};dlg.showModal()}
 dlg.oncancel=e=>{e.preventDefault();if(!$('#retry').hidden&&!john?.won)dlg.close()}
@@ -196,30 +220,33 @@ $('#pause').onclick=()=>modal('Пауза',!level?'Разбегись и пры�
 $('#retry').onclick=()=>{dlg.close();reset(level)}
 $('#sound').onclick=()=>{enabled=!enabled;$('#waves').setAttribute('d',enabled?'M15 8Q19 12 15 16M18 5Q25 12 18 19':'M16 9L22 15M22 9L16 15');beep(540,830)}
 function init(){ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume()}
-onkeydown=e=>{if(dlg.open||john?.busy())return;init();if(john?.key(e)){e.preventDefault();return}if(e.code==='Escape')return $('#pause').click();if(john&&e.code==='KeyF'&&!e.repeat)castTap=true;if(e.code==='Space'){e.preventDefault();if(!e.repeat)buffer=.18}keys[e.code]=1}
+onkeydown=e=>{if(dlg.open||dev.paused||john?.busy()||e.code==='F2')return;init();if(john?.key(e)){e.preventDefault();return}if(e.code==='Escape'){e.preventDefault();return $('#pause').click()}if(john&&e.code==='KeyF'&&!e.repeat)castTap=true;if(e.code==='Space'){e.preventDefault();if(!e.repeat&&!dev.flying)buffer=.18}keys[e.code]=1}
 onkeyup=e=>keys[e.code]=0
-onblur=()=>{keys={};casting=false;joy=[0,0]}
+onblur=clearInput
 onpointerdown=init
-$('#jump').onpointerdown=()=>buffer=.18
+$('#jump').onpointerdown=()=>{if(!dev.flying)buffer=.18;}
 $('#fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);casting=true;if(john)castTap=true}
 $('#fire').onlostpointercapture=()=>casting=false
 let pad=$('#pad')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{if(!pad.hasPointerCapture(e.pointerId))return;let b=pad.getBoundingClientRect(),x=e.clientX-b.x-56,z=e.clientY-b.y-56,r=Math.max(32,Math.hypot(x,z));joy=[x/r,z/r];$('#stick').style.transform='translate('+x/r*32+'px,'+z/r*32+'px)'}
 pad.onlostpointercapture=()=>{joy=[0,0];$('#stick').style.transform=''}
+let height=0
 reset(0)
-let prev=performance.now(),height=0
+dev.start()
+let prev=performance.now()
 function frame(t){
 let d=Math.min(.09,(t-prev)/1000);prev=t
 if(john){
  const input={x:joy[0]+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),
  z:joy[1]+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),
- jump:buffer>0,tap:castTap,turn:(keys.KeyQ?1:0)-(keys.KeyE?1:0),fire:keys.KeyF||casting}
- buffer=0;castTap=false;john.frame(d,input,dlg.open);requestAnimationFrame(frame);return
+ flight:dev.axis(keys),jump:buffer>0,tap:castTap,turn:(keys.KeyQ?1:0)-(keys.KeyE?1:0),fire:keys.KeyF||casting}
+ buffer=0;castTap=false;john.frame(d,input,dlg.open||dev.paused);requestAnimationFrame(frame);return
 }
-if(!dlg.open){for(let left=d;left>0&&!dlg.open;left-=.008)tick(Math.min(.008,left))}
+if(!dlg.open&&!dev.paused){for(let left=d;left>0&&!dlg.open;left-=.008)tick(Math.min(.008,left))}
 let p=hero.position,battle=cp===10
-height+=(platforms[last].y+Math.max(0,p.y-platforms[last].y)*.36-height)*(1-Math.exp(-d*9))
+const targetHeight=dev.flying?p.y:platforms[last].y+Math.max(0,p.y-platforms[last].y)*.36
+height+=(targetHeight-height)*(1-Math.exp(-d*9))
 cam.position.set(p.x*(battle?.52:.81),height+(battle?6.7:level?6.1:5),battle?Math.max(-44,p.z+7):p.z+7)
 cam.rotation.x=battle?-.53:level?-.49:-.375
 flakes.position.set(p.x,p.y+sin(time*.7)*.7,p.z)

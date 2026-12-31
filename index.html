@@ -11,7 +11,7 @@ header,footer,#info,#touch,#toast{position:absolute;display:flex;align-items:cen
 body:not(.john) #details,dialog:has(#retry[hidden]) #details{display:none}
 @media(max-height:500px){dialog{max-height:96dvh;overflow:auto;touch-action:pan-y}#details,p{margin:4px auto}dialog button{padding:7px 12px;height:auto}}
 </style><link rel="stylesheet" href="adventure.css?v=6">
-<canvas></canvas><div id="veil"></div>
+<link rel="stylesheet" href="developer.css?v=7"><canvas></canvas><div id="veil"></div>
 <header><div id="info"><div id="face"><svg viewBox="0 0 80 80"><path fill="#131435" d="M5 80Q40 15 75 80"/><path fill="#fff89f" d="M27 42h6v10h-6zm19 0h6v10h-6z"/><path fill="#fb852c" d="M14 54Q40 68 66 54L59 70Q40 81 20 69Z"/><path id="hat" fill="#4776ee" stroke="#181343" stroke-width="2" d="M4 42Q4 36 20 30L34 7 59 10 46 16 59 30Q87 44 66 44Q40 34 4 46Z"/><path fill="#ffc552" d="M19 30L24 23Q40 19 54 23L60 31Q40 27 19 30M39 16l3 8 7 2-7 3-3 7-3-7-7-3 7-2Z"/></svg></div><div><b id="name"></b><div id="life"></div><div hidden id="stride" aria-label="Разбег"></div></div></div>
 <nav><button id="sound" aria-label="Звук"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path fill="currentColor" d="M2 9H6L12 4V20L6 15H2Z"/><path id="waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/></svg></button><button id="pause" aria-label="Пауза"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button></nav></header>
 <div id="level"><small id="chap"></small><h1 id="title"></h1><div id="goal"></div><div id="progress" hidden></div><img id="enemyFace" class="medal" src="portrait1.webp?v=6" alt="Дрызд" hidden><div id="hp" hidden><div id="bar"></div></div></div>
@@ -20,5 +20,5 @@ body:not(.john) #details,dialog:has(#retry[hidden]) #details{display:none}
 <div id="caption" hidden></div>
 <div id="knocked" hidden><img class="medal" src="portrait0.webp" alt=""><img class="medal" src="portrait1.webp?v=6" alt="Дрызд" hidden>Джон упал · Возвращение к началу этажа</div>
 <dialog><div id="triumph" hidden><img class="medal" src="portrait0.webp" alt="Джон"><img class="medal" src="portrait1.webp?v=6" alt="Дрызд"></div><small>✦ БРАТЬЯ МАГИ ✦</small><h1 id="headline"></h1><p id="story"></p><label id="details">Графика <select id="quality"><option value="0">Низкая</option><option value="1">Средняя</option><option value="2">Высокая</option></select></label><button id="go"></button><button id="retry">Начать уровень заново</button></dialog>
-<script type=module src="game.js?house=6"></script></html>
+<script type=module src="game.js?house=7"></script></html>
 
