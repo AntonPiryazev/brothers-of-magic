@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import {Cut,joint,mix,sat,spline} from './atelier.js'
-import {animateActor,magic} from './acting.js'
+import {animateActor,magic} from './acting.js?v=6'
+import {shortSword} from './swords.js'
 const {cos,sin,PI,abs,pow}=Math,tau=2*PI
 const gold=0xffc257,shine=0xffea97,ink=0x221631,hide=0x65342a,cream=0xffebc3
 function head(r){
@@ -199,7 +200,7 @@ function limbs(r,s){
  if(e)boot.strand(0x30202d,[[0,-floor+.066,-.129,.087],[0,-floor+.051,-.224,.061],[s*.019,-floor+.069,-.321,.027],[s*.014,-floor+.13,-.356,0]])
  boot.oval(gold,s*.082,-L+.04,-.026,.018,.026,.034)
  boot.finish()
- const len=e?.327:.26,arm=joint(r.chest,s*.256,.343,0),fore=joint(arm,0,-len,0),hand=joint(fore,0,-len,.002)
+ const len=e?.327:.26,arm=joint(r.chest,s*.256,.343,0),fore=joint(arm,0,-len,0),wrist=joint(fore,0,-len-(e?.066:0),.002),hand=e?joint(wrist,0,.055,.052):wrist
  let sleeve=new Cut(arm)
  sleeve.form(base,[[-len-.045,.044,.067],[-len,.081,.085],[-.063,.104,.115],[.018,.092,.101],[.067,.01,.015]],12,8)
  sleeve.form(shade,[[-.111,.125,.129],[-.046,.134,.136],[.035,.112,.123],[.079,.066,.081],[.087,.002,.001]],14,7)
@@ -215,37 +216,36 @@ function limbs(r,s){
  palm.oval(skin,-s*.039,-.055,-.05,.035,.041,.046,.37)
  for(let k=0;k<4;k++){
    let y=-.015-k*.029
-   if(s===-1&&k===0&&e)continue
    palm.strand(skin,[[.038*s,y,-.007,.019],[.043*s,y,-.059,.019],[-.009*s,y,-.074,.016],[-.032*s,y,-.051,.008]],6,5)
  }
  palm.finish()
- if(e&&s===-1){
-   r.finger=joint(hand,0,-.018,-.028);let finger=new Cut(r.finger)
-   finger.strand(skin,[[0,0,0,.023],[0,-.072,-.037,.018],[0,-.157,-.032,.015],[0,-.172,-.033,0]]);finger.finish()
- }
- r.limbs.push({s,thigh,leg,arm,fore,hand})
- if(s===1)implement(r,hand,len)
+ const blade=e?shortSword(hand):null
+ r.limbs.push({s,thigh,leg,arm,fore,hand,wrist,blade})
+ if(!e&&s===1)wand(r,hand)
 }
-function implement(r,hand,len){
- const e=r.evil,rod=r.rod=joint(hand,.012,-.066,-.053),b=new Cut(rod)
- const wood=e?[[0,-.66,0,.008],[.041,-.34,.011,.034],[0,0,0,.033],[-.017,.33,.041,.031],[.024,.626,.015,.045],[-.036,.881,0,.054],[.066,1.083,0,.054],[0,1.192,0,.028]]:[[0,-.14,0,.024],[0,.012,0,.027],[.013,.29,0,.017],[0,.53,0,.021]]
- b.strand(e?0x69412e:0x944923,wood,10,24)
+function wand(r,hand){
+ const rod=r.rod=joint(hand,.012,-.066,-.053),b=new Cut(rod)
+ const wood=[[0,-.14,0,.024],[0,.012,0,.027],[.013,.29,0,.017],[0,.53,0,.021]]
+ b.strand(0x944923,wood,10,24)
  for(let j=0;j<3;j++)b.strand(j===1?0x47202a:0xaa6741,wood.map(([x,y,z,w],k)=>[x+w*cos(j*2+k),y,z+w*sin(j*2+k),.006]),5,17)
  for(let y of [-.103,.084,.122])b.oval(gold,0,y,0,.039,.017,.041,0,9,4)
- const h=e?1.215:.59
+ const h=.59
  for(let s of [-1,1]){
-   b.strand(e?0x523133:gold,[[0,h-.178,0,.033],[s*.092,h-.094,0,.027],[s*.109,h+.023,.006,.017],[s*.077,h+.111,.013,.001]],8,8)
+   b.strand(gold,[[0,h-.178,0,.033],[s*.092,h-.094,0,.027],[s*.109,h+.023,.006,.017],[s*.077,h+.111,.013,.001]],8,8)
  }
  b.finish()
  const jewel=new Cut(rod)
- jewel.form(e?0x83ff36:0x87faff,[[h-.126,0,0],[h-.016,.077,.07],[h+.052,.064,.06],[h+.157,.003,.003]],6,5)
+ jewel.form(0x87faff,[[h-.126,0,0],[h-.016,.077,.07],[h+.052,.064,.06],[h+.157,.003,.003]],6,5)
  jewel.star(0xffffff,0,h,-.073,.04)
  jewel.finish(true);r.tip=joint(rod,0,h,0)
 }
 export function player(evil=false){
  const r={evil,root:new T.Group(),limbs:[],eyes:[],skin:evil?0xd39b76:0xffbd8a,hair:evil?0x291832:0x722e1a,
  base:evil?0x532478:0x2457cb,shade:evil?0x241439:0x183384,accent:evil?0x36b682:gold}
- outfit(r);head(r);limbs(r,-1);limbs(r,1);magic(r)
+ outfit(r);head(r);limbs(r,-1);limbs(r,1)
+ // Dryzd casts into the air between his hands. Neither sword carries effects.
+ if(evil)r.tip=joint(r.chest,0,.21,-.91)
+ magic(r)
  r.root.actor=r
  r.root.name=evil?'Дрызд':'Джон'
  let last

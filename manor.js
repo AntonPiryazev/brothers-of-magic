@@ -1011,15 +1011,15 @@ function adventure(map,live,anim,sun){
  for(let k of [1.73,2.03])circle(glyph,brass,0,0,0,k,.012,false)
  for(let j=0;j<18;j++)jewel(glyph,0xb6ff36,1.87*sin(j*tau/18),1.87*cos(j*tau/18),0,.085)
  halo(glyph,0x8424cc,0,0,0,6);batch(glyph)
- anim.push(()=>{glyph.visible=!!q.scene;glyph.rotation.z=q.scene*3})
+ anim.push(()=>{glyph.visible=q.scene>.42&&q.scene<.76;glyph.rotation.z=q.scene*3})
  swarm(live,62,'spark',0x83ff49,anim,(o,j,t,h,c)=>{
    let a=q.scene||0,u=(j*.618+a*3)%1,k=j*2.4+a*7
-   c.visible=!!a
+   c.visible=a>.42&&a<.76
    o.position.set((1.52+u*.44)*sin(k),H*.56+u*4,-5.45+.48*cos(k))
    o.scale.setScalar(.024+.017*sin(k*2))
    if(a>.47&&j%2){
      const f=(t+3*a+j*.047)%1
-     o.position.set(-1.12*(1-f)+.17*sin(46*f),H*.56+2.68-(H*.56+.92)*f,-4.1+f*3.25)
+     o.position.set(.17*sin(46*f),H*.56+1.6-(H*.56-.16)*f,-3.62+f*2.77)
      o.scale.set(.046,.239,.04)
    }
  })

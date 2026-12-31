@@ -1,7 +1,7 @@
-import {player} from './players.js'
-import {flatActor} from './canvas.js?v=5'
+import {player} from './players.js?v=6'
+import {flatActor} from './canvas.js?v=6'
 let bossSpell=-10,bossHit=-10
-import {house} from './house.js?v=5'
+import {house} from './house.js?v=6'
 let john,castTap=false
 import * as T from './three.js'
 const $=s=>document.querySelector(s),canvas=$('canvas'),rend=(canvas.getContext('webgl2',{antialias:true})||canvas.getContext('webgl',{antialias:true}))?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3
@@ -243,7 +243,7 @@ function shine(x,y,r,col){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorSt
 let yellow='#ffd26d',blue='#6bfaff'
 function figure(obj,bad){
 let {x,y,z}=obj.position,[u,v,k]=proj(x,y,z);if(!obj.visible||k<0)return
-if(bad&&flatActor(c,obj,u,v,k*obj.scale.x,0))return
+if(bad)return flatActor(c,obj,u,v,k*obj.scale.x,0)
 c.save();c.translate(u,v);c.scale(k*obj.scale.x/100,k*obj.scale.x/100)
 let base=bad?'#ae2457':level?'#138b85':'#3456d5',edge=bad?'#420f37':level?'#063846':'#23195f',tip=bad?'#ff3656':blue,cloth=grad(-44,0,44,0,edge,base,base,edge)
 for(let s of [-1,1]){oval('#21152f',s*17,-12+sin(obj.children[0].rotation.x)*s*10,13,13);oval(cloth,s*36,-79,14,24)}

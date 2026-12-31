@@ -5,7 +5,7 @@ export function flatActor(c,o,x,y,k,yaw){
  const id=+o.actor.evil
  if(!sheets[id]){
    const img=new Image()
-   img.src=new URL('./atlas'+id+'.webp',import.meta.url)
+   img.src=new URL('./atlas'+id+'.webp?v=6',import.meta.url)
    sheets[id]=img
  }
  const img=sheets[id]

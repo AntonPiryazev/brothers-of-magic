@@ -65,7 +65,7 @@
 #knocked img{filter:saturate(.25)}
 #knocked img+img{filter:none}
 #caption:before{content:'';border-radius:50%;width:32px;height:32px;background:center/cover url(portrait0.webp),#364d92}
-#caption.villain:before{background:center/cover url(portrait1.webp),#573777}
+#caption.villain:before{background:center/cover url(portrait1.webp?v=6),#573777}
 #caption.villain{border-color:#a9fa91;color:#d9ffab}
 body:has(#knocked:not([hidden])) #caption{display:none}
 @media(pointer:coarse),(max-width:760px){

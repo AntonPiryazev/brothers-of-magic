@@ -39,3 +39,49 @@ for(const evil of [false,true]){
  actor.dispose()
  console.log(root.name,'125 poses OK, triangles',triangles)
 }
+
+// Both hands must keep the same plain steel and leather outfit in every
+// animation. A spell originates on the separate node between them.
+{
+ const root=player(true),actor=root.actor
+ const [left,right]=actor.limbs
+ assert.notEqual(left.blade,right.blade)
+ for(const arm of actor.limbs){
+   assert.equal(arm.blade.parent,arm.hand)
+   assert.equal(arm.blade.children.length,2)
+   for(const part of arm.blade.children){
+     assert(part.isMesh&&part.material.isMeshStandardMaterial)
+     assert.equal(part.material.emissive.getHex(),0)
+   }
+ }
+ assert.equal(actor.tip.parent,actor.chest)
+ for(let j=0;j<2;j++){
+   assert.equal(left.blade.children[j].geometry,right.blade.children[j].geometry)
+   assert.equal(left.blade.children[j].material,right.blade.children[j].material)
+ }
+ const check=(state,casting)=>{
+   actor.pose(state)
+   root.updateMatrixWorld(true)
+   const visible=[]
+   root.traverseVisible(o=>{if(o.isSprite||o.isPoints||o.material?.isMeshBasicMaterial&&o.parent===actor.tip.children[1])visible.push(o)})
+   assert.equal(visible.length>0,casting)
+   for(const {blade} of actor.limbs){
+     const point=blade.position.clone()
+     for(const y of [.12,.2,.3,.4,.5,.6,.7,.8,.91]){
+       point.set(0,y,0).applyMatrix4(blade.matrixWorld)
+       actor.head.worldToLocal(point)
+       assert(Math.hypot(point.x,point.y,point.z)>.30,'blade near the face')
+     }
+   }
+ }
+ check({t:.4,portrait:true},false)
+ for(let j=0;j<=100;j++){
+   let u=j/100
+   check({t:4.35*u,scene:u},u>.42&&u<.76)
+   check({t:u*6,run:u,phase:20*u,dodge:Math.sin(u*6)},false)
+   check({t:u*2,hit:u,hp:1,win:u},false)
+ }
+ check({t:1,cast:.24},true)
+ actor.dispose()
+ console.log('Dual grips, head clearance and spell-only effects OK')
+}

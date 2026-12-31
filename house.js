@@ -1,11 +1,11 @@
 import {dialogue} from './voices.js'
 import {prepare,castPower,interact} from './quest.js?v=5'
-import {panel} from './hud.js?v=5'
+import {panel} from './hud.js?v=6'
 import {trapSound} from './effects.js?v=4'
-import {paintScene} from './canvas.js?v=5'
+import {paintScene} from './canvas.js?v=6'
 import * as T from './three.js'
 import {room,spawn,move,inside,boom,clamp,names,step,targetFor,activate,speed} from './climb.js?v=4'
-import {buildManor} from './manor.js?v=5'
+import {buildManor} from './manor.js?v=6'
 const {sin,cos,hypot,PI}=Math,$=s=>document.querySelector(s),V=T.Vector3
 const delta=(x,y)=>Math.atan2(sin(y-x),cos(y-x))
 // Crossfade two independently looping tracks. Pausing also silences event music.
