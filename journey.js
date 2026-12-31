@@ -1,20 +1,20 @@
 import {modes,rests} from './difficulty.js?v=8'
 import {names} from './climb.js?v=8'
 const key='brothers-journey-v1'
-export function save(rank,level,point){
+export function save(rank,level,point,training){
  try{
-   localStorage.setItem(key,JSON.stringify({rank:rank.id,level,point}))
+   localStorage.setItem(key,JSON.stringify({rank:rank.id,level,point,training}))
  }catch{}
 }
 export function readSave(){
  try{
-   let {rank,level,point}=JSON.parse(localStorage.getItem(key))
+   let {rank,level,point,training}=JSON.parse(localStorage.getItem(key))
    if(!Number.isInteger(rank)||!modes[rank]||![0,1].includes(level))return
-   if(level)return [0,2,4,5,7,10].includes(point)?{rank,level,point}:null
+   if(level)return [0,2,4,5,7,10].includes(point)?{rank,level,point,...(training?{training}:{})}:null
    const {floor,stop,done,lift,keys}=point
    if(!Number.isInteger(floor)||!names[floor])return
    if(stop!==0&&(rank!==0||!rests[floor]?.includes(stop)||!Array.isArray(done)||!Array.isArray(lift)||!Number.isInteger(keys)))return
-   return {rank,level,point}
+   return {rank,level,point,...(training?{training}:{})}
  }catch{}
 }
 const cards=[

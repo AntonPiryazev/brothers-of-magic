@@ -1,10 +1,11 @@
 import {player} from './players.js?v=6'
 import {flatActor} from './canvas.js?v=6'
 import {modes,bossHealth,fredStep,volley} from './difficulty.js?v=8'
-import {journey,save} from './journey.js?v=8'
+import {journey,save} from './journey.js?v=9'
 let rank=modes[1],sequence=0,warning=false
 let bossSpell=-10,bossHit=-10
-import {house} from './house.js?v=8'
+import {companion} from './spark.js?v=9'
+import {house} from './house.js?v=9'
 import {developer} from './developer.js?v=8'
 let john,castTap=false
 import * as T from './three.js'
@@ -102,14 +103,25 @@ const dev=developer({
  current:()=>({rank:rank.id,level,stop:john?john.floor:cp===10?10:cp>=5?5:0}),
  travel:(n,f,id)=>{rank=modes[id];reset(n,f)},clearInput
 })
+let currentPoint
+const mentor=companion({
+ seal:()=>rank.seal,
+ audio:()=>ctx,audible:()=>enabled&&!!ctx&&!document.hidden,clear:clearInput,
+ persist:()=>{if(currentPoint!=null)record(currentPoint)}
+})
 const menu=journey((profile,saved)=>{
+ if(!saved?.restart)mentor.load(saved?.training)
  const n=saved?.restart?level:saved?.level??0
  rank=profile
  if(dlg.open)dlg.close()
  reset(n,n?saved?.point??0:saved?.point?.floor??0,n?null:saved?.point)
 })
-function record(point){if(!dev.active)save(rank,level,point)}
+function record(point){
+ currentPoint=point
+ if(!dev.active)save(rank,level,point,mentor.state)
+}
 function reset(n,start=0,saved){
+mentor.stop()
 sequence=0;warning=false
 clearInput()
 $('#knocked').hidden=true
@@ -122,7 +134,7 @@ if(world){world.traverse(v=>{if(v.isInstancedMesh)v.dispose()});scene.remove(wor
 world=group(scene);build=group(world);level=n;time=0;life=rank.hearts;enemyHP=bossHealth(rank,n);mode='run';platforms=[];traps=[];shots=[];cp=0;cool=walk=0;casting=false;keys={};joy=[0,0]
 if(!n){
  hero=player();boss=player(true)
- john=house({start,saved,rank,save:record,testing:()=>dev.active,cam,rend,hero,boss,canvas,unlock(){enabled=true;init();$("#waves").setAttribute("d","M15 8Q19 12 15 16M18 5Q25 12 18 19")},audible:()=>enabled&&!!ctx&&!document.hidden,tone:beep,audio:()=>ctx,
+ john=house({mentor,start,saved,rank,save:record,testing:()=>dev.active,cam,rend,hero,boss,canvas,unlock(){enabled=true;init();$("#waves").setAttribute("d","M15 8Q19 12 15 16M18 5Q25 12 18 19")},audible:()=>enabled&&!!ctx&&!document.hidden,tone:beep,audio:()=>ctx,
  sound:()=>enabled&&!!ctx&&!dlg.open&&!menu.open&&!dev.paused&&!document.hidden,
  show:(hp,roof,enemy)=>{life=hp;mode=roof?'boss':'run';enemyHP=enemy;updateHUD()},
  spell:(p,bad)=>{let m=group(p),c=bad?0xa9ff34:cyan;gem(m,c,0,0,0,.205);aura(m,bad?0x972dff:cyan,0,0,0,1.28);return m},
@@ -230,11 +242,11 @@ let dlg=$('dialog')
 function modal(title,msg,button,action){
 clearInput()
 $('#currentRank').textContent='Сложность · '+rank.name
-$('#changeRank').hidden=!!action
+$('#learn').hidden=$('#changeRank').hidden=!!action
 $('#headline').textContent=title;$('#story').textContent=msg;$('#go').textContent=button;$('#retry').hidden=!!action
 $('#go').onclick=()=>{dlg.close();action?.()};dlg.showModal()}
 dlg.oncancel=e=>{e.preventDefault();if(!$('#retry').hidden&&!john?.won)dlg.close()}
-$('#pause').onclick=()=>modal('Пауза',!level?'Разбегись и прыгай у края. Голубая полоска под сердцами означает полный разгон. 1–4 или значки — магия. F или ✦ — предметы и заклинание. J — журнал. На четвёртой опоре каждого этажа ищи тайник в стороне от пути. Поворачивай камеру пальцем, мышью или Q и E. После гибели вернёшься к контрольной точке.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
+$('#pause').onclick=()=>modal('Пауза',!level?'В разделе «Обучение» можно повторить уроки Огонька и настроить его голос. Найденные свитки хранятся в журнале.':'Прыгай между плитами по светящимся стрелкам. Перепрыгивай красные лучи и обходи кристаллы. В бою удерживай F или ✦ для атаки.','Продолжить')
 $('#changeRank').onclick=()=>menu.choose(rank)
 $('#retry').onclick=()=>{dlg.close();reset(level)}
 $('#sound').onclick=()=>{enabled=!enabled;$('#waves').setAttribute('d',enabled?'M15 8Q19 12 15 16M18 5Q25 12 18 19':'M16 9L22 15M22 9L16 15');beep(540,830)}
