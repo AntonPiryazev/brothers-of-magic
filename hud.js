@@ -14,7 +14,7 @@ export function panel({power,skip,tone,say,resetInput,testing}){
  try{found=new Set(JSON.parse(localStorage.getItem(store)||'[]'))}catch{}
  const host=document.createElement('section')
  host.id='magic'
- host.innerHTML='<output id="overflow" hidden></output><div id="powers"></div><button id="journal" title="Журнал · J"></button><div id="scene" hidden><div><img class="medal" src="portrait1.webp?v=6" alt=""><strong>Дрызд</strong><span></span></div><button id="listen" hidden>▶ Со звуком</button><button id="skip">Пропустить ›</button></div><dialog id="pages"></dialog>'
+ host.innerHTML='<output id="overflow" hidden></output><div id="powers"></div><button id="journal" title="Журнал · J"></button><div id="scene" hidden><div><img class="medal" src="portrait1.webp?v=12" alt=""><strong>Дрызд</strong><span></span></div><button id="listen" hidden>▶ Со звуком</button><button id="skip">Пропустить ›</button></div><dialog id="pages"></dialog>'
  document.body.append(host)
  const pages=$('#pages'),bar=$('#powers'),scene=$('#scene')
  const buttons=icons.map((d,i)=>{

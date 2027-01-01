@@ -1,13 +1,14 @@
+import {grading} from './optics.js'
 import {stage,duration} from './staging.js?v=11'
 import {anchor,rests,snapshot,recover,bossHealth,volley} from './difficulty.js?v=11'
 import {dialogue} from './voices.js?v=11'
 import {beginEvent,atticStage,prepare,castPower,interact} from './quest.js?v=11'
-import {panel} from './hud.js?v=11'
+import {panel} from './hud.js?v=12'
 import {trapSound} from './effects.js?v=4'
-import {paintScene} from './canvas.js?v=6'
+import {paintScene} from './canvas.js?v=12'
 import * as T from './three.js'
 import {room,spawn,move,inside,boom,clamp,names,step,targetFor,activate,speed} from './climb.js?v=11'
-import {buildManor} from './manor.js?v=11'
+import {buildManor} from './manor.js?v=12'
 const {sin,cos,hypot,PI}=Math,$=s=>document.querySelector(s),V=T.Vector3
 const delta=(x,y)=>Math.atan2(sin(y-x),cos(y-x))
 // Crossfade two independently looping tracks. Pausing also silences event music.
@@ -35,16 +36,35 @@ export function house(api){
  const {cam,rend,hero,boss,canvas,tone,show,finish,spell}=api
  let map,h,view,yaw=0,pitch=.32,manual=0,dist=5.6,smoothY=0,nextYaw=0,clock=0,drag,acc=0,cd=0,shots=[],bossHP=6,enemy=1.6,won=0
  let quality=1,wasFire=false,castQueued=false
+ const grade=grading(rend)
  const touch=matchMedia('(pointer:coarse)').matches
  const qualityMenu=$('#quality')
  try{quality=Number(localStorage.getItem('john-detail')??(touch?1:2))}catch{}
  if(![0,1,2].includes(quality))quality=1
  qualityMenu.value=quality
+ // Lower the drawing buffer only after sustained pressure. Never change
+ // the camera, simulation step, or the user's selected material profile.
+ let scale=1,frames=0,elapsed=0
+ const pixelRatio=()=>Math.min(devicePixelRatio,[.78,1.08,1.5][quality])*scale
+ function adapt(d){
+   if(!rend.isWebGLRenderer||d<=0)return
+   elapsed+=d
+   if(++frames<54)return
+   const frame=elapsed/frames,slow=touch?.036:.024,fast=touch?.023:.0176
+   const next=frame>slow?Math.max(.7,scale-.1):frame<fast?Math.min(1,scale+.05):scale
+   if(Math.abs(next-scale)>.01){
+     scale=next
+     rend.setPixelRatio(pixelRatio())
+   }
+   elapsed=frames=0
+ }
  function tune(){
+   scale=1;frames=elapsed=0
    if(rend.isWebGLRenderer){
-     rend.setPixelRatio(Math.min(devicePixelRatio,[.78,1.1,1.6][quality]))
+     rend.setPixelRatio(pixelRatio())
      rend.shadowMap.enabled=quality>0
    }
+   if(quality<2)grade?.release()
    view?.quality(quality)
    hero.actor.detail(quality>1);boss.actor.detail(quality>1)
  }
@@ -121,8 +141,8 @@ export function house(api){
    $('#knocked').hidden=true
    view?.dispose()
    voice.stop();scene=0;ui.hide();queue=[];castQueued=wasFire=false;nextStep=nextAmbience=shake=0
-   map=prepare(room(n,rank));map.finale=0;map.stage=stage(map);view=buildManor(map);tune()
-   view.live.add(hero,boss);boss.visible=map.roof
+   map=prepare(room(n,rank));map.finale=0;map.stage=stage(map);view=buildManor(map)
+   view.live.add(hero,boss);tune();boss.visible=map.roof
    hero.scale.setScalar(.835)
    boss.rotation.z=0;boss.scale.setScalar(1.43);boss.position.set(0,0,-6);boss.rotation.y=PI
    h=spawn(map);ui.bind(map,h);hero.rotation.y=0
@@ -441,6 +461,7 @@ export function house(api){
      paused=blocked||mentor.locked
      sound(d)
      if(!paused){
+       adapt(d)
        if(input.jump&&!scene&&!map.finale)h.buffer=.18
        if(input.tap&&!scene&&!map.finale)castQueued=true
        acc+=d
@@ -458,9 +479,12 @@ export function house(api){
      voice.update(d,paused,won>2);ui.update();camera(paused?0:d)
      mentor.guide(cam,blocked||!!scene||!!map.finale||!!won||!!death||(!map.n&&map.quest.event<0),input.flight!=null)
      if(mentor.locked){h.buffer=0;castQueued=false;queue.length=0}
-     act();view.render(h.time,h);if(rend.isWebGLRenderer)rend.render(view.scene,cam);else paintScene(canvas,view.scene,cam)
+     act();view.render(h.time,h,cam)
+     if(!rend.isWebGLRenderer)paintScene(canvas,view.scene,cam)
+     else if(quality===2&&grade)grade.draw(view.scene,cam,map.n)
+     else rend.render(view.scene,cam)
    },
-   dispose(){ui.dispose();voice.stop();hero.actor.dispose();boss.actor.dispose();window.removeEventListener('resize',tune);$('#stride').hidden=true
+   dispose(){grade?.dispose();ui.dispose();voice.stop();hero.actor.dispose();boss.actor.dispose();window.removeEventListener('resize',tune);$('#stride').hidden=true
      qualityMenu.onchange=null;document.removeEventListener('visibilitychange',sound);score(-1,false);view.dispose();canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;$('#progress').hidden=true}
  }
 }

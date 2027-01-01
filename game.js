@@ -1,11 +1,11 @@
-import {player} from './players.js?v=6'
-import {flatActor} from './canvas.js?v=6'
+import {player} from './players.js?v=12'
+import {flatActor} from './canvas.js?v=12'
 import {modes,bossHealth,fredStep,volley} from './difficulty.js?v=11'
 import {journey,save} from './journey.js?v=11'
 let rank=modes[1],sequence=0,warning=false
 let bossSpell=-10,bossHit=-10
-import {companion} from './spark.js?v=11'
-import {house} from './house.js?v=11'
+import {companion} from './spark.js?v=12'
+import {house} from './house.js?v=12'
 import {developer} from './developer.js?v=11'
 let john,castTap=false
 import * as T from './three.js'

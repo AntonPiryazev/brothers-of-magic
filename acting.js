@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {Cut,joint,mix,sat} from './atelier.js'
+import {Cut,joint,mix,sat} from './atelier.js?v=12'
 const {sin,cos,abs,min,max,PI,exp}=Math,tau=2*PI
 const smooth=x=>sat(x)**2*(3-2*sat(x))
 const arc=t=>sin(PI*sat(t))
@@ -108,31 +108,44 @@ export function animateActor(r,{t,run=0,phase=t*11,air=false,vy=0,jump=10,land=1
  const focus=max(attack,sat(run)*.7,slip)
  const look=sin(t*1.4)*(.5+.5*cos(t*.85))*(1-focus)
  const lean=e?.205:.013
+ // Body follows a turn before the free end of the cape. Only the rig
+ // moves, camera and collision proxy remain independent of inertia.
+ const heading=r.root.rotation.y,dy=heading-(r.lastHeading??heading)
+ if(dt>0){
+   const rate=dt>.12?0:Math.atan2(sin(dy),cos(dy))/dt
+   r.bank=mix(r.bank??0,Math.tanh(rate*.14),1-exp(-dt*9))
+   r.lastHeading=heading
+ }
+ const turn=r.bank||0
  const speed=e?run*.74:run
  const walk=abs(sway)*speed
  const leap=jumpUp+fall
+ const swing=sin(phase-.28)*speed,roll=.031*swing
+ r.hip.position.x=.018*swing
+ r.hip.position.z=.036*floor-.017*walk
  r.hip.position.y=(e?.822:.696)+.043*walk-.085*takeoff-.14*floor*(hard?1.6:1)-die*.5+.014*breath+.083*grin*abs(sin(t*16))+.06*celebrate*sin(10*t)
- r.hip.rotation.set(0,sway*.112*speed,-.06*sway*speed-.36*die)
+ r.hip.rotation.set(0,sway*.112*speed,-.06*sway*speed-.36*die+.046*turn)
  r.chest.rotation.set(-lean-.22*speed-.24*floor-.23*grab+.28*strike-.24*jumpUp-.41*dash-.32*die+.27*grin+.061*grin*sin(22*t),
-    -.13*sway*speed+.23*attack-.3*mock+.27*dodge,.13*slip-.18*strike+.19*dodge+celebrate*.1*sin(t*10))
+    -.17*swing+.153*turn+.23*attack-.3*mock+.27*dodge,-.105*turn+roll+.13*slip-.18*strike+.19*dodge+celebrate*.1*sin(t*10))
  r.head.rotation.set(lean*.53+.12*speed+.096*jumpUp-.16*fall-.22*die+.087*grin+.035*sin(2*t)+.042*speech-.1*angry,
-    portrait?0:.31*look-.16*attack-.22*dodge+.26*mock,-.053*look+(e?.094:.027)+.076*mock-.15*strike)
+    portrait?0:.24*turn+.31*look-.16*attack-.22*dodge+.26*mock,-.053*look+(e?.094:.027)+.076*mock-.15*strike)
  for(let {s,thigh,leg,arm,fore,hand,wrist} of r.limbs){
    const stride=s*sway
-   const legLift=max(0,stride)*speed
-   thigh.rotation.set(speed*(stride*.81+.16)+takeoff*.54+floor*.64+jumpUp*(s>0?.99:.21)+fall*(.29-s*.27)+.86*die,0,s*(.064+.093*fall))
-   leg.rotation.x=-.082-.83*legLift-.89*floor-.58*takeoff-jumpUp*(s>0?.77:1.04)-fall*.38-die*1.38
-   let x=.14-.68*stride*speed+.036*breath+.21*grab+.12*leap+.64*strike+.7*floor
+   const legLift=max(0,s*sin(phase+.85))*speed
+   thigh.rotation.set(speed*(stride*.74+.15)+takeoff*.54+floor*.64+jumpUp*(s>0?.99:.21)+fall*(.29-s*.27)+.86*die,0,s*(.064+.093*fall))
+   leg.rotation.x=-.082-.74*legLift-.89*floor-.58*takeoff-jumpUp*(s>0?.77:1.04)-fall*.38-die*1.38
+   leg.rotation.z=s*.054*legLift
+   let x=.14-.68*s*swing+.036*breath+.21*grab+.12*leap+.64*strike+.7*floor
    let z=.233+.11*speed+.13*grab+1.02*fall+.39*jumpUp+.89*slip+.18*grin
-   let elbow=.31+.44*speed+.14*breath+.37*grab
+   let elbow=.31+.51*speed-.13*s*swing+.14*breath+.37*grab
    if(e){
      // Raise both blades to guard, then emphasise the taunt with the left.
      const lift=portrait?.79:guard*.85
      x=.105+.16*lift+.21*strike+.093*angry-.31*stride*speed
-     z=.26+.12*grin+.11*speed+.37*panic+.09*s*dodge-.13*lift
+     z=.26+(.15+.09*sin(t*16+s))*grin+.11*speed+.37*panic+.09*s*dodge-.13*lift
      elbow=1.02+.59*lift+.17*speed+.1*breath+.21*grin
      if(s<0){
-       x=mix(x,1.15,point);elbow=mix(elbow,.45,point)
+       x=mix(x,1.15+.095*sin(t*9),point);elbow=mix(elbow,.45,point)
      }
      x=mix(x,.67,attack);elbow=mix(elbow,.88,attack)
      z+=.31*attack
@@ -155,7 +168,8 @@ export function animateActor(r,{t,run=0,phase=t*11,air=false,vy=0,jump=10,land=1
      const grip=wrist.quaternion.copy(fore.quaternion).premultiply(arm.quaternion).invert()
      grip.multiply((r.orient??=new T.Quaternion()).setFromEuler((r.angle??=new T.Euler()).set(tilt,s*(.22+.08*breath),-s*spread,'ZXY')))
    }else{
-     hand.rotation.y=s*(.11+.45*grab)
+     hand.rotation.y=s*(.11+.45*grab+.12*attack+.1*swing)
+     hand.rotation.z=s*(.13*windup+.1*floor)
      if(s>0){
        const grip=r.rod.quaternion.copy(hand.quaternion).premultiply(fore.quaternion).premultiply(arm.quaternion).invert()
        const tilt=.08-1.23*attack+.76*attack*(style===1||style===4)
@@ -169,7 +183,7 @@ export function animateActor(r,{t,run=0,phase=t*11,air=false,vy=0,jump=10,land=1
  for(let {s,eye,pupil,brow} of r.eyes){
    eye.scale.y=max(.055,(portrait?1:blink)*(1-.19*focus-.48*grin-.25*angry+.16*shock-.91*die))
    eye.rotation.z=s*(e?.21:.045)*(.91+focus-shock)
-   pupil.position.x=-s*.009+.014*look
+   pupil.position.x=-s*.009+.014*look+.004*turn
    pupil.scale.setScalar(1-.27*shock)
    brow.position.y=(e?.085:.103)+.028*shock-.018*focus+.013*s*mock-.015*angry+.009*look*s
    brow.rotation.z=s*((e?.24:.045)+.21*focus+.27*angry-.31*shock+.12*grin)
@@ -187,15 +201,17 @@ export function animateActor(r,{t,run=0,phase=t*11,air=false,vy=0,jump=10,land=1
  const drag=speed*.135+leap*.093+dash*.24+floor*.1
  for(let j=0;j<cloth.array.length;j+=3){
    let x=r.rest[j],y=r.rest[j+1],z=r.rest[j+2],f=sat((.36-y)*(e?.85:1.19))
-   const wave=sin(4*t+9*x-4*y)*.023+sway*.067*speed
+   const billow=sin(phase-1.6*f+5*x)*speed
+   const wave=sin(4*t+9*x-4*y)*.018+billow*.054
+   x-=turn*f*.114
    cloth.array[j]=x+wave*f*f
-   cloth.array[j+1]=y+f*f*(drag*.53+wave*.29)
+   cloth.array[j+1]=y+f*f*(drag*.53+wave*.32+billow*.022)
    cloth.array[j+2]=z+f*f*(drag*(z>0?1.45:.36)+wave)
  }
  cloth.needsUpdate=true
  for(let j=0;j<hat.array.length;j+=3){
    let y=r.hatRest[j+1],f=sat((y-.18)*2.1)**2
-   hat.array[j]=r.hatRest[j]+f*(.021*breath+.06*speed*sway+.057*strike)
+   hat.array[j]=r.hatRest[j]+f*(.021*breath+.06*swing-.066*turn+.057*strike)
    hat.array[j+1]=y+f*(.05*floor-.07*takeoff+.023*walk)
    hat.array[j+2]=r.hatRest[j+2]+f*(drag*.57+.03*sin(t*3))
  }

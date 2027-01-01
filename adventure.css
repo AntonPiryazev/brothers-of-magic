@@ -47,7 +47,7 @@
 
 /* Portraits share their models' colour palettes. */
 .john #face svg{display:none}
-.john #face{background:center/cover url(portrait0.webp),radial-gradient(#ffe49e,#605196 60%,#1c153c)}
+.john #face{background:center/cover url(portrait0.webp?v=12),radial-gradient(#ffe49e,#605196 60%,#1c153c)}
 .medal{width:62px;height:62px;border:2px solid #ffc669;box-shadow:0 2px 6px #170f2b88;border-radius:50%;background:radial-gradient(#9673ca,#322055)}
 .medal[src*="portrait1"]{background:radial-gradient(#8cdf75,#473760 66%,#160f20);border-color:#b0ec79}
 #enemyFace{position:absolute;right:calc(100% + 10px);top:8px}
@@ -61,8 +61,8 @@
 #knocked{top:43%;left:50%;transform:translateX(-50%);width:max-content}
 #knocked img{filter:saturate(.25)}
 #knocked img+img{filter:none}
-#caption:before{content:'';border-radius:50%;width:32px;height:32px;background:center/cover url(portrait0.webp),#364d92}
-#caption.villain:before{background:center/cover url(portrait1.webp?v=6),#573777}
+#caption:before{content:'';border-radius:50%;width:32px;height:32px;background:center/cover url(portrait0.webp?v=12),#364d92}
+#caption.villain:before{background:center/cover url(portrait1.webp?v=12),#573777}
 #caption.villain{border-color:#a9fa91;color:#d9ffab}
 body:has(#knocked:not([hidden])) #caption{display:none}
 @media(pointer:coarse),(max-width:760px){

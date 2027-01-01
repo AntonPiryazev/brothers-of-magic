@@ -5,7 +5,7 @@ export function flatActor(c,o,x,y,k,yaw){
  const id=+o.actor.evil
  if(!sheets[id]){
    const img=new Image()
-   img.src=new URL('./atlas'+id+'.webp?v=6',import.meta.url)
+   img.src=new URL('./atlas'+id+'.webp?v=12',import.meta.url)
    sheets[id]=img
  }
  const img=sheets[id]
@@ -54,6 +54,14 @@ export function paintScene(canvas,scene,cam){
    }
    if(!o.layers.test(cam.layers)||!o.isMesh||o.material.opacity<.4)return
    const {geometry:g,material:mat}=o
+   if(mat.userData.effect==='shield'){
+     v.setFromMatrixPosition(o.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+     if(v.z<-.12){
+       const r=-f*o.matrixWorld.getMaxScaleOnAxis()/v.z
+       draw.push({z:v.z+.35,xy:[project(v)],r,ry:r,fill:'#98ffe5',stroke:2})
+     }
+     return
+   }
    if(!g.boundingBox)g.computeBoundingBox()
    let a=g.boundingBox.min,b=g.boundingBox.max
    for(let i=0;i<(o.isInstancedMesh?o.count:1);i++){
@@ -66,8 +74,12 @@ export function paintScene(canvas,scene,cam){
      v.setFromMatrixPosition(m)
      const size=m.getMaxScaleOnAxis()
      if(v.z>size||Math.abs(v.x)>size-v.z*w/f*.6||Math.abs(v.y)>size-v.z*h/f*.6||size<-.012*v.z)continue
-     const image=mat.map&&mat.map.image.width>256?mat.map.image:null
-     bias=world.elements[13]<0&&world.elements[5]<.6?-42:0
+     if(g.type==='PlaneGeometry'&&mat.transparent){
+       if(v.z<-.12)draw.push({z:v.z+.08,xy:[project(v)],contact:true,r:-.47*f*size/v.z})
+       continue
+     }
+     const image=mat.map&&!mat.map.userData.pbr&&mat.map.image.width>256?mat.map.image:null
+     bias=(mat.map?.userData.pbr==='pantiles'||world.elements[13]<0&&world.elements[5]<.6)?-42:0
      if(image){
        if(image.width===image.height){col.set(0x9d3944);if(world.elements[13]<.1)bias=-23}
        else col.set(0x9ccede)
@@ -118,8 +130,14 @@ export function paintScene(canvas,scene,cam){
  })
  for(const node of hidden)node.visible=true
  draw.sort((a,b)=>a.z-b.z)
- for(const {xy,fill,r,ry,stroke,image,glow,actor,k} of draw){
+ for(const {xy,fill,r,ry,stroke,image,glow,actor,k,contact} of draw){
    if(actor){flatActor(c,actor,...xy[0],k,Math.atan2(cam.position.x-actor.position.x,cam.position.z-actor.position.z));continue}
+   if(contact){
+     c.save();c.translate(...xy[0]);c.scale(1,.4)
+     const shade=c.createRadialGradient(0,0,0,0,0,r)
+     shade.addColorStop(0,'#1c1027aa');shade.addColorStop(1,'#1c102700')
+     c.fillStyle=shade;c.fillRect(-r,-r,r*2,r*2);c.restore();continue
+   }
    if(glow){
      let [x,y]=xy[0],g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,fill);g.addColorStop(1,'transparent')
      c.globalCompositeOperation='lighter';c.globalAlpha=.38;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)

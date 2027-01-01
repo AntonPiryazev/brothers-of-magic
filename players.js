@@ -1,32 +1,50 @@
 import * as T from './three.js'
-import {Cut,joint,mix,sat,spline} from './atelier.js'
-import {animateActor,magic} from './acting.js?v=6'
-import {shortSword} from './swords.js'
+import {Cut,joint,mix,sat,spline} from './atelier.js?v=12'
+import {animateActor,magic} from './acting.js?v=12'
+import {shortSword} from './swords.js?v=12'
 const {cos,sin,PI,abs,pow}=Math,tau=2*PI
 const gold=0xffc257,shine=0xffea97,ink=0x221631,hide=0x65342a,cream=0xffebc3
 function head(r){
  const {evil:e,skin,hair}=r
  const rig=r.head=joint(r.chest,0,e?.732:.684,e?-.127:-.026)
- const face=new Cut(rig),locks=new Cut(rig)
+ rig.scale.setScalar(e?.949:.91)
+ const face=new Cut(rig,1),locks=new Cut(rig,2)
  const W=e?.226:.287,D=e?.231:.257
- face.form(skin,[[-(e?.325:.267),.021,.031,0,-.071],[-.236,W*.54,D*.62,0,-.058],[-.159,W*.82,D*.87,0,-.023],[-.065,W,D],[.044,W*.988,D*.97],[.173,W*.954,D*.925],[.262,W*.71,D*.72],[.317,.005,.005]],26,16,
-  (p,a,v)=>{p[3]*=.87+.2*sin(v*PI);return p})
+ face.form(skin,[[-(e?.325:.267),.021,.031,0,-.071],[-.236,W*.54,D*.62,0,-.058],[-.159,W*.82,D*.87,0,-.023],[-.065,W,D],[.044,W*.988,D*.97],[.173,W*.954,D*.925],[.262,W*.71,D*.72],[.317,.005,.005]],36,24,
+  (p,a,v)=>{
+   // Sculpt zygoma, eye sockets, temples, philtrum and a rounded chin.
+   const x=abs(p[0]),y=p[1],front=Math.max(0,cos(a))
+   const mound=(u,h,w,d)=>Math.exp(-((x-u)**2/w**2+(y-h)**2/d**2))*front
+   const cheek=mound(.16,-.087,.094,.069),orbit=mound(.106,.011,.078,.048)
+   p[2]+=.022*orbit-.018*cheek-.018*mound(0,-.214,.079,.047)-.013*mound(.015,-.121,.009,.023)-.013*mound(.097,.086,.093,.028)
+   p[0]*=1-.047*mound(.19,-.177,.072,.062)
+   p[3]*=.9+.17*sin(v*PI)-.18*orbit+.05*cheek
+   return p
+  })
  for(const s of [-1,1]){
    face.oval(skin,s*W,-.034,0,.061,.092,.048,-s*.43)
    face.oval(e?0xb06256:0xd57658,s*(W+.012),-.035,-.038,.036,.055,.019,-s*.4,9,6)
+   face.strand(skin,[[s*(W+.009),-.084,-.044,.004],[s*(W+.039),-.026,-.058,.01],[s*(W+.024),.023,-.046,.011],[s*(W-.018),.02,-.045,.002]],6,8)
+   face.strand(e?0xa86652:0xde8e63,[[s*.064,-.048,-(D+.003),0],[s*.13,-.071,-(D-.017),.004],[s*.181,-.045,-(D-.054),0]],5,6)
    if(e){
      face.strand(skin,[[s*.21,-.064,0,.057],[s*.276,-.007,.003,.042],[s*.318,.062,.015,0]],9)
      face.strand(0xad674d,[[s*.119,-.128,-.204,.002],[s*.155,-.094,-.177,.006],[s*.182,-.074,-.134,0]])
    }else for(let j=0;j<3;j++)face.oval(0xc57042,s*(.148+j*.023),-.09+.017*(j%2),-.213+j*.017,.007,.006,.008,0,6,4)
    const eye=joint(rig,s*(e?.094:.111),e?.012:.002,e?-.208:-.228)
    eye.rotation.y=-s*.32
-   const lid=new Cut(eye),h=e?.054:.076,w=e?.072:.078
+   const lid=new Cut(eye,1),h=e?.048:.065,w=e?.067:.072
+   eye.scale.x=.94
    lid.oval(0x592c31,0,.007,0,w+.006,h+.008,.026)
    lid.oval(0xfff8de,0,0,-.006,w,h,.032)
+   lid.strand(0x592c31,[[-w,0,-.009,.003],[-w*.57,h*.8,-.02,.007],[.008,h,-.017,.008],[w*.73,h*.65,-.014,.006],[w*1.1,.008,-.008,0]],6,9)
    lid.finish()
    let pupil=joint(eye,-s*.011,0,-.037),iris=new Cut(pupil)
    iris.oval(0x20182b,0,0,0,.044,h*.8,.012,0,14)
    iris.oval(e?0xbdff48:0x16989c,0,-.002,-.006,.038,h*.714,.013,0,14)
+   iris.surface((u,v)=>e?0xd4e96e:0x58dac2,20,1,(u,v)=>{
+     const r=.027+.006*v+.002*sin(u*tau*7)
+     return [sin(u*tau)*r,h*.61*cos(u*tau)*r/.033,-.018,.66-.32*cos(u*tau)+.13*sin(u*tau*7)]
+   })
    iris.oval(0x1b1128,0,.007,-.014,.026,h*.53,.009)
    iris.oval(0xffffff,.013,.025,-.023,.013,.015,.006,0,8,5)
    iris.oval(0xffffb3,-.017,-.022,-.021,.005,.005,.005,0,6,4)
@@ -40,16 +58,24 @@ function head(r){
    face.form(0xd58b6a,[[-.128,.004,.004,0,-.425],[-.09,.043,.052,0,-.385],[-.049,.057,.091,0,-.311],[.04,.024,.044,0,-.226],[.085,.016,.02,0,-.196]],14,10)
    for(let s of [-1,1])face.oval(0x995148,s*.043,-.092,-.325,.012,.007,.016)
  }else face.form(0xffaa78,[[-.106,.013,.015,0,-.264],[-.085,.047,.034,0,-.269],[-.057,.032,.025,0,-.261],[.016,.021,.012,0,-.242]],14,9)
+ if(!e)for(let s of [-1,1]){
+   face.oval(0xf4a373,s*.032,-.082,-.266,.019,.016,.018,0,8,5)
+   face.oval(0x9e543d,s*.026,-.092,-.279,.009,.004,.006,s*.25,7,4)
+ }
  face.finish()
- r.lips=joint(rig,0,e?-.17:-.154,e?-.23:-.248)
- let mouth=new Cut(r.lips)
+ r.lips=joint(rig,0,e?-.17:-.154,e?-.242:-.266)
+ let mouth=new Cut(r.lips,1)
  for(let row=0;row<3;row++){
    mouth.surface([0x551b25,0xffefd7,0xea7169][row],14,2,(u,v)=>{
      let x=2*u-1,p=1-x*x
      const y=[-.029+v*.046,.003+v*.012,-.026+v*.007][row]
-     return [x*(e?.14:.099),p*y+.033*x*x-(e?.025:.009)*x,x*x*(e?.047:.025)-row*.0018]
+     return [x*(e?.14:.099),p*y+.033*x*x-(e?.025:.009)*x,x*x*(e?.049:.022)-row*.0018]
    },true,false)
  }
+ for(let d of [-1,1])mouth.surface(d===1?(e?0x9c5042:0xb95e50):(e?0xb67459:0xe98a6e),16,3,(u,v)=>{
+   let x=u*2-1,k=1-x*x
+   return [x*(e?.14:.099),.033*x*x-(e?.025:.009)*x+k*(d===1?.014+.011*v-.005*Math.cos(x*13):-.026-.013*v),x*x*(e?.049:.022)-k*.006*sin(v*PI)]
+ },d>0,false)
  r.mouth=mouth.finish();r.mouthRest=r.mouth.geometry.attributes.position.array.slice()
  if(e){
    for(let s of [-1,1]){
@@ -62,6 +88,13 @@ function head(r){
    let a=tau*(j+.45)/18,s=sin(a),c=-cos(a),back=c<-.55
    const y=back?.146+.042*sin(j*4):-.099+.066*sin(j*3.46)+.094*Math.min(0,-c)
    const R=W+.012
+   for(let l of [-1,1]){
+     const dx=l*.022*cos(a),dz=l*.022*sin(a)
+     locks.strand(e?(j%2?0x493953:0x605064):(j%2?0xae542a:0x54211b),[
+       [s*R*.85+dx,.215,c*D+dz,.003],[s*(R+.06)+dx,.161,c*(D+.074)+dz,.009],
+       [s*(R+.05)+dx,.08+y*.44,c*(D+.063)+dz,.006],[s*(R+.008)+.036*cos(a),y+.008,c*(D+.038),0]
+     ],4,5,.58)
+   }
    locks.strand(j%3===0?(e?0x483049:0xa44b25):hair,[[s*.127,.276,c*.133,.085],[s*R*.86,.188,c*D*.95,.082],[s*R,.118+(y-.1)*.52,c*(D+.015),back?.044:.077],[s*(R+.014)+.044*cos(a),y,c*(D+.035),0]],8,8,.78)
  }
  if(!e){
@@ -70,6 +103,7 @@ function head(r){
      locks.strand(j===1?0x9b4423:hair,[[x+.06,.229,-.127,.059],[x,.21,-.218,.066],[x-.072,.169,-.248,.04],[x-.16,.129+j*.024,-.251,.001]],9,8,.65)
    }
  }
+ if(e)for(let i=-2;i<=2;i++)locks.strand(i%2?0x593858:ink,[[i*.021,-.245,-.199,.007],[i*.02,-.295,-.224,.013],[i*.012,-.351,-.226,.009],[-.038+i*.011,-.408,-.236,0]],5,6)
  locks.finish()
  hat(r)
 }
@@ -99,7 +133,7 @@ function hat(r){
  }
  for(let s of [-1,1]){
    brim.star(e?0xc58553:gold,0,.1,s*.321,.106,.1,4)
-   brim.oval(e?0x8bff46:0x48edff,0,.1,s*.341,.035,.048,.023)
+   brim.oval(e?0x8bff46:0x48edff,0,.1,s*.341,.035,.048,.023,0,10,6)
    let center=s<0?0:PI
    if(e){
      const patch=(u,v,d)=>stitch(center+.58*(u-.5)+.07*v,.179+.105*v+.016*u,d)
@@ -119,11 +153,16 @@ function hat(r){
  brim.finish();r.hat=crown.finish()
  r.hatRest=r.hat.geometry.attributes.position.array.slice()
 }
+function pleats(p,a,v){
+ const k=sin(9*a+2.3*v)*.038+.043*cos(5*a-v*4)+.051*sin(18*v+2*cos(a))*(1-v)
+ p[0]*=1+k;p[2]*=1+k;p[3]*=1+1.68*k
+ return p
+}
 function outfit(r){
  const {evil:e,base,shade,accent,root,skin}=r
  r.hip=joint(root,0,e?.822:.696,0)
  const body=r.chest=joint(r.hip,0,e?.144:.126,0),coat=new Cut(body)
- coat.form(base,[[-.128,.237,.17],[0,.204,.144],[.21,.233,.158],[.343,e?.282:.266,.17],[.416,.188,.139],[.429,.088,.084]],22,11)
+ coat.form(base,[[-.128,.237,.17],[0,.204,.144],[.21,.233,.158],[.343,e?.282:.266,.17],[.416,.188,.139],[.429,.088,.084]],26,13,pleats)
  coat.form(skin,[[.349,.109,.106],[.547,.101,.091,0,-.041]],12,3)
  coat.form(e?0x202031:cream,[[.015,.022,.021,0,-.132],[.27,.14,.046,0,-.139],[.382,.17,.069,0,-.112],[.409,.09,.04,0,-.126]],14,6)
  for(let s of [-1,1]){
@@ -142,6 +181,11 @@ function outfit(r){
  coat.oval(gold,0,.01,-.182,.087,.068,.017)
  coat.oval(0x592529,0,.01,-.194,.061,.045,.009)
  coat.star(accent,0,.01,-.207,.046,0)
+ for(let s of [-1,1]){
+   coat.strand(0xd39847,[[s*.023,.32,-.218,.005],[s*.118,.31,-.183,.006],[s*.174,.36,-.16,.007],[s*.193,.413,-.062,.004]],5,8)
+   coat.strand(hide,[[s*.126,-.041,-.152,.016],[s*.125,.004,-.163,.015],[s*.125,.069,-.143,.016]],6,5)
+   coat.oval(gold,s*.125,.027,-.17,.009,.009,.005,0,6,3)
+ }
  coat.finish()
  const tails=new Cut(body),hem=e?-.817:-.414
  function robe(u,v,d=0){
@@ -162,17 +206,32 @@ function outfit(r){
  tails.surface(e?0x301b49:0x224db8,30,11,(u,v)=>cloak(u,v),false,false)
  for(let v of [.027,.079])tails.surface(v<.05?accent:e?0x6bb78d:gold,30,1,(u,k)=>cloak(u,v+.012*k,.006),false,false)
  for(let s of [0,1])tails.surface(accent,1,10,(k,v)=>cloak(abs(s-.016*k),v,.006),false,false)
- for(let j=0;j<7;j++){
-   let x=(j-3)*.07
-   tails.star(e?0x71ec83:shine,x,-.065-.1*abs(sin(j*2.7)),.38-x*x*.97,j===3?.092:.021)
+ // Raised goldwork. Each point lies on the underlying pleat, including the hem.
+ function braid(fn,count,thickness,color){
+   tails.surface(color,count,1,(u,v)=>{
+     let [x,y]=fn(u),[a,b]=fn(u+.001),h=thickness*(v-.5)/Math.hypot(a-x,b-y)
+     return cloak(x+(b-y)*h,y-(a-x)*h,.01)
+   },false,false)
  }
- for(let s of [-1,1])tails.strand(accent,[[0,-.204,.38,.006],[s*.12,-.114,.373,.009],[s*.121,.026,.354,.007],[s*.04,.118,.328,.001]],5,9)
+ for(let s of [-1,1]){
+   braid(u=>[.5+s*.184*sin(PI*u)**2,.31+u*.4],28,.013,accent)
+   braid(u=>[.5+s*(.155*sin(PI*u)+.033*sin(tau*u)),.344+u*.339],22,.006,shine)
+ }
+ for(let j=-3;j<=3;j++){
+   let x=.5+j*.108,y=.514-.068*abs(j),w=j===0?.12:.033
+   tails.surface(e?0x81d9a1:shine,16,3,(u,v)=>{
+     let a=tau*u,r=Math.round(u*16)%2?.25:Math.round(u*16)%4?.56:1
+     return cloak(x+sin(a)*v*w*r,y+cos(a)*v*w*r*.77,.014+.005*(1-v))
+   })
+ }
+ for(let j=0;j<19;j++)braid(v=>[(j+.5+v*.41)/20,.05+.017*v],2,.006,shine)
  r.cloth=tails.finish();r.rest=r.cloth.geometry.attributes.position.array.slice()
  r.bag=joint(body,-.223,.012,.018)
  let bag=new Cut(r.bag)
  bag.form(0x8c492b,[[-.224,.01,.015],[-.19,.079,.106],[-.072,.083,.114],[.002,.048,.101],[.018,.006,.02]],12,8)
  bag.oval(hide,-.046,-.06,0,.052,.086,.114)
  bag.oval(gold,-.098,-.091,0,.011,.025,.023)
+ bag.strand(0xb67c48,[[-.055,-.078,-.1,.004],[-.079,-.106,-.074,.006],[-.084,-.125,0,.005],[-.079,-.106,.074,.006],[-.055,-.078,.1,.004]],5,11)
  bag.finish()
  r.vials=joint(body,.245,.023,.041)
  let flasks=new Cut(r.vials)
@@ -191,7 +250,7 @@ function limbs(r,s){
  let pants=new Cut(thigh)
  pants.form(0x27253f,[[-L-.054,.04,.05],[-L,.081,.077],[-.157,.095,.102],[.038,.105,.106]],10,7);pants.finish()
  let boot=new Cut(leg)
- boot.form(e?0x30202d:hide,[[-L,.074,.087],[-L+.032,.079,.108],[-.124,.069,.069],[-.027,.092,.102],[.021,.096,.088]],12,7)
+ boot.form(e?0x30202d:hide,[[-L,.074,.087],[-L+.032,.079,.108],[-.124,.069,.069],[-.027,.092,.102],[.021,.096,.088]],14,9,pleats)
  boot.form(0x985032,[[-.075,.095,.099],[-.019,.109,.108],[-.005,.081,.084]],12,4)
  for(let [y,c,w] of [[-.069,accent,.097],[-L+.045,0x331c25,.086]])boot.form(c,[[y,w,w],[y+.021,w,w]],12,1)
  let floor=L+(e?.084:.094)
@@ -199,24 +258,27 @@ function limbs(r,s){
  boot.form(0x23182b,[[-floor-.001,.085,.149,0,-.056],[-floor+.027,.104,.164,0,-.058]],12,2)
  if(e)boot.strand(0x30202d,[[0,-floor+.066,-.129,.087],[0,-floor+.051,-.224,.061],[s*.019,-floor+.069,-.321,.027],[s*.014,-floor+.13,-.356,0]])
  boot.oval(gold,s*.082,-L+.04,-.026,.018,.026,.034)
+ boot.strand(0xb7734a,[[s*.081,-floor+.029,.023,.004],[s*.094,-floor+.03,-.103,.005],[s*.062,-floor+.03,-.185,.004],[0,-floor+.03,-.222,.003]],5,9)
  boot.finish()
  const len=e?.327:.26,arm=joint(r.chest,s*.256,.343,0),fore=joint(arm,0,-len,0),wrist=joint(fore,0,-len-(e?.066:0),.002),hand=e?joint(wrist,0,.055,.052):wrist
  let sleeve=new Cut(arm)
- sleeve.form(base,[[-len-.045,.044,.067],[-len,.081,.085],[-.063,.104,.115],[.018,.092,.101],[.067,.01,.015]],12,8)
+ sleeve.form(base,[[-len-.045,.044,.067],[-len,.081,.085],[-.063,.104,.115],[.018,.092,.101],[.067,.01,.015]],14,10,pleats)
  sleeve.form(shade,[[-.111,.125,.129],[-.046,.134,.136],[.035,.112,.123],[.079,.066,.081],[.087,.002,.001]],14,7)
  sleeve.form(accent,[[-.124,.124,.127],[-.106,.13,.134]],14,2)
  sleeve.finish()
  let cuff=new Cut(fore)
- cuff.form(base,[[-len+.014,.119,.122],[-len+.082,.097,.097],[-.088,.077,.081],[0,.086,.084],[.034,.033,.04]],13,7)
+ cuff.form(base,[[-len+.014,.119,.122],[-len+.082,.097,.097],[-.088,.077,.081],[0,.086,.084],[.034,.033,.04]],16,10,pleats)
  for(let y of [.014,.061])cuff.form(accent,[[y-len,.127-y*.3,.127-y*.3],[y-len+.015,.126-y*.3,.126-y*.3]],13,1)
  cuff.oval(cream,0,-len+.014,0,.09,.044,.093)
  cuff.finish()
- let palm=new Cut(hand)
- palm.oval(skin,0,-.05,0,.065,.09,.064)
- palm.oval(skin,-s*.039,-.055,-.05,.035,.041,.046,.37)
+ let palm=new Cut(hand,1)
+ palm.form(skin,[[-.124,.016,.02],[-.108,.049,.044],[-.048,.059,.055],[.008,.05,.038],[.033,.043,.039]],12,8)
+ // Opposed thumb. Each finger curls over the grip with its own knuckle and nail.
+ palm.strand(skin,[[-s*.018,-.015,.009,.031],[-s*.046,-.032,-.022,.031],[-s*.053,-.056,-.056,.023],[-s*.032,-.066,-.079,.018],[-s*.016,-.073,-.077,.003]],8,9)
+ palm.oval(e?0xbc8568:0xffccad,-s*.035,-.065,-.093,.012,.009,.005,-s*.4,7,4)
  for(let k=0;k<4;k++){
-   let y=-.015-k*.029
-   palm.strand(skin,[[.038*s,y,-.007,.019],[.043*s,y,-.059,.019],[-.009*s,y,-.074,.016],[-.032*s,y,-.051,.008]],6,5)
+   let y=-.015-k*.029,r=[.017,.018,.016,.014][k],l=k===3?.013:0
+   palm.strand(skin,[[.031*s,y+.004,.016,r*1.27],[.052*s,y,-.021,r*1.15],[.043*s,y,-.066+l,r],[.017*s,y-.003,-.084+l,r*.96],[-.014*s,y-.005,-.079+l,r*.86],[-.034*s,y,-.056+l,r*.62],[-.033*s,y,-.049+l,0]],7,9)
  }
  palm.finish()
  const blade=e?shortSword(hand):null

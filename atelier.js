@@ -1,3 +1,4 @@
+import {finishSurface} from './surfaces.js'
 // Parametric surfaces in joint space. All tailoring on a joint shares one indexed mesh.
 import * as T from './three.js'
 const {sin,cos,PI,max,min,abs}=Math,tau=PI*2
@@ -8,17 +9,9 @@ export function joint(parent,x=0,y=0,z=0){
 }
 const color=new T.Color(),up=new T.Vector3(0,1,0),front=new T.Vector3(0,0,1)
 let mat,light
-function fabric(){
- // Fine cross-woven thread and subtle mottling, tiled in garment coordinates.
- const n=128,a=new Uint8Array(n*n*4)
- for(let i=0;i<n*n;i++){
-   let x=i%n,y=i>>7,v=244+5*sin((x+y)*PI*.5)+3*cos((x-y)*PI*.125)+3*sin(x*PI*.0625)*sin(y*PI*.03125)
-   a.set([v,v,v,255],4*i)
- }
- const t=new T.DataTexture(a,n,n);t.wrapS=t.wrapT=T.RepeatWrapping
- t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true
- return t
-}
+// Insets protect atlas islands against neighbouring mip footprints.
+const metals=new Set([0xffc257,0xffea97,0xcc945a,0xd39847,0xf5c985])
+const leather=new Set([0x65342a,0x985032,0x30202d,0x39251f,0x57382a,0x7b402c,0x362032,0x8c492b,0x331c25,0xaf6939,0xb37449,0x23182b])
 export function spline(rows,v){
  const k=sat(v)*(rows.length-1),i=min(rows.length-2,Math.floor(k)),t=k-i
  return rows[i].map((b,j)=>{
@@ -27,11 +20,12 @@ export function spline(rows,v){
  })
 }
 export class Cut{
- constructor(parent){
+ constructor(parent,island=0){
+   this.island=island
    this.parent=parent;this.p=[];this.c=[];this.i=[];this.low=[];this.uv=[];this.seams=[]
  }
  surface(c,n,m,fn,flip=false,closed=true){
-   const start=this.p.length/3
+   const start=this.p.length/3,cell=metals.has(c)?3:leather.has(c)?2:this.island
    // Coarser index buffer for small screens and distant actors. Keep all silhouette seams.
    for(let y=0;y<m;){
      const y1=min(m,y+(m>=5?2:1))
@@ -49,7 +43,7 @@ export class Cut{
      for(let k=0;k<=n;k++){
        let u=k/n,[x,y,z,shade=1]=fn(u,v)
        color.set(typeof c==='function'?c(u,v):c).multiplyScalar(shade)
-       this.p.push(x,y,z);this.c.push(color.r,color.g,color.b);this.uv.push(u,v)
+       this.p.push(x,y,z);this.c.push(color.r,color.g,color.b);this.uv.push((cell%2+.019+u*.962)*.5,((cell>>1)+.019+v*.962)*.5)
        if(k&&j){
          let d=this.p.length/3-1,a=d-n-2,b=a+1,e=d-1
          if(flip)this.i.push(a,e,b,b,e,d)
@@ -106,7 +100,7 @@ export class Cut{
      v.fromBufferAttribute(N,a).add(w.fromBufferAttribute(N,b)).normalize()
      N.setXYZ(a,v.x,v.y,v.z);N.setXYZ(b,v.x,v.y,v.z)
    }
-   mat??=new T.MeshStandardMaterial({vertexColors:true,roughness:.71,metalness:.035,side:T.DoubleSide,map:fabric()})
+   mat??=finishSurface(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}),'tailor')
    light??=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
    const mesh=new T.Mesh(g,glow?light:mat)
    mesh.full=g

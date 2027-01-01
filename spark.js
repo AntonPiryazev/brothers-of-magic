@@ -2,7 +2,7 @@ import {armFlood} from './quest.js?v=11'
 import {Vector3} from './three.js'
 import {lessons,Training,message,line,events,optionalLesson,pausesGame} from './lessons.js?v=11'
 import {narrator} from './sparkVoice.js?v=11'
-import {ember} from './ember.js?v=9'
+import {ember} from './ember.js?v=12'
 
 const $=s=>document.querySelector(s)
 const labels={move:'W A S D',forward:'W',jump:'Пробел',cast:'F',turn:'Q / E',1:'1',2:'2',3:'3',4:'4'}

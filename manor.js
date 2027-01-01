@@ -1,3 +1,7 @@
+import {veil} from './optics.js'
+import {visibility,geometryBudget} from './visibility.js'
+import {tile,materials,variants} from './surfaces.js'
+import * as C from './carving.js'
 import {stage,duration} from './staging.js?v=11'
 import {atticStage,clamp01,inflow} from './quest.js?v=11'
 import * as T from './three.js'
@@ -15,14 +19,7 @@ function paint(key,w,h,draw){
    let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
  })
 }
-const grain=paint('wood',256,256,(c,w,h)=>{
- c.fillStyle='#ffedda';c.fillRect(0,0,w,h)
- for(let i=0;i<100;i++){
-   c.strokeStyle=i%4?'#6a210e16':'#ffffff88';c.lineWidth=1+Math.random()*3;c.beginPath()
-   for(let x=0;x<=w;x+=4)c.lineTo(x,i*2.6+sin(i+x/43)*3+sin(x/20+i*.1)*2)
-   c.stroke()
- }
-})
+const grain=tile('oak')
 function star(c,x,y,r,t=4){
  c.beginPath()
  for(let j=0;j<t*2;j++){let a=j*PI/t,v=j%2?r*.29:r;c.lineTo(x+sin(a)*v,y-cos(a)*v)}
@@ -37,7 +34,16 @@ function fabric(n){
    for(let j=0;j<4;j++){for(let i=-208;i<=208;i+=16)star(c,i,222,5);star(c,179,179,26);c.rotate(PI/2)}
    for(let r of [112,139,145]){c.beginPath();c.arc(0,0,r,0,tau);c.stroke()}
    for(let j=0;j<16;j++){star(c,0,126,9);c.rotate(PI/8)}
+   c.save();c.lineWidth=1.6
+   for(let i=0;i<8;i++){
+     c.beginPath();c.moveTo(0,-201);c.bezierCurveTo(-75,-158,-31,-101,0,-155)
+     c.bezierCurveTo(31,-101,75,-158,0,-201);c.stroke()
+     for(let j=0;j<6;j++)star(c,58,-116-j*13,j%2?3:6)
+     c.rotate(PI/4)
+   }
+   c.restore()
    star(c,0,0,109,8);c.fillStyle='#7d334b';star(c,0,0,58,8)
+   c.fillStyle='#ffffff13';for(let i=-256;i<256;i+=3){c.fillRect(i,-256,1,512);c.fillRect(-256,i,512,1)}
  })
 }
 function vista(n){
@@ -73,7 +79,7 @@ const glow=paint('halo',128,128,c=>{
 function node(p,m,x=0,y=0,z=0){p.add(m);m.position.set(x,y,z);return m}
 const group=(p,...a)=>node(p,new T.Group(),...a)
 // Shared reflection probe with two strips of tall windows and a warm hearth.
-const probe=paint('probe',512,256,(c,w,h)=>{
+export const probe=paint('probe',512,256,(c,w,h)=>{
  let g=c.createLinearGradient(0,0,0,h)
  for(let [t,col] of [[0,'#67749c'],[.32,'#ffeaca'],[.49,'#6c4a5e'],[.52,'#39243e'],[.85,'#d58c59'],[1,'#362140']])g.addColorStop(t,col)
  c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -81,16 +87,7 @@ const probe=paint('probe',512,256,(c,w,h)=>{
 })
 probe.mapping=T.EquirectangularReflectionMapping
 const metals=new Set([copper,brass,gold])
-const velvet=paint('damask',256,256,(c,w,h)=>{
- c.fillStyle='#faeeee';c.fillRect(0,0,w,h)
- for(let i=0;i<7;i++)for(let j=0;j<7;j++){
-   let x=i*48+(j%2)*24,y=j*44
-   let g=c.createRadialGradient(x,y,0,x,y,23)
-   g.addColorStop(0,'#350020c9');g.addColorStop(1,'#7c275000')
-   c.fillStyle=g;c.fillRect(x-24,y-24,48,48)
-   c.strokeStyle='#4b14342b';c.beginPath();c.moveTo(x-24,y+44);c.lineTo(x,y);c.lineTo(x+24,y+44);c.stroke()
- }
-})
+const velvet=tile('damask')
 function cushion(p,col,x,y,z,w,h,d,map=grain,curve=.12){
  let geo=reuse('fillet'+curve,()=>{
    let g=new T.BoxGeometry(1,1,1,4,4,4),pos=g.attributes.position
@@ -126,8 +123,13 @@ function chair(p,w,d){
  cushion(p,0xc43b4b,0,-.12,.03,w-.25,.31,d-.03,velvet,.23)
  cushion(p,oak,0,.68,-l,w,2.1,.34)
  cushion(p,brass,0,.72,-l+.08,w-.17,2.01,.36)
- cushion(p,0xac2449,0,.71,-l+.17,w-.28,1.9,.45,velvet,.22)
- for(let k=0;k<3;k++)for(let j=-1;j<2;j++)ball(p,brass,j*.56+(k%2?.2:0),.44+k*.43,-l+.412,.052)
+ cushion(p,0x9a2644,0,.71,-l+.17,w-.28,1.9,.375,velvet,.22)
+ mesh(p,reuse('buttoned',C.upholstery),0xd34455,0,.71,-l+.363,w-.39,1.74,1,velvet)
+ for(let s of [-1,1]){
+   const trim=curve(p,'welt'+s,gold,[[s*.48,-.4,0],[s*.488,.32,0],[s*.437,.46,0],[0,.58,0]],.009)
+   trim.position.set(0,.71,-l+.432);trim.scale.set(w-.39,1.74,1)
+ }
+ for(let k=0;k<3;k++)for(let j=-1;j<2;j++)ball(p,brass,j*(w-.39)*.25,.274+k*.435,-l+.419,.039)
  for(let s of [-1,1]){
    let x=s*(r-.099)
    for(let a of [-1,1]){
@@ -141,7 +143,8 @@ function chair(p,w,d){
    drum(p,wood,x,.67,-l,.125,2.2);ball(p,brass,x,1.8,-l,.15)
    for(let y of [.29,1.54])drum(p,brass,x,y,-l,.15,.105)
  }
- curve(p,'throne',honey,[[-1.28,1.64,-l],[-.65,1.8,-l],[0,2.06,-l],[.65,1.8,-l],[1.28,1.64,-l]],.095)
+ mesh(p,reuse('ogee',()=>C.carved([[-1,.01],[-.84,.113],[-.69,.139],[-.33,.183],[-.25,.293],[0,.434],[.25,.293],[.33,.183],[.69,.139],[.84,.113],[1,.01],[.91,-.14],[-.91,-.14]],.245,.027)),honey,0,1.65,-l,r,1,1,grain)
+ curve(p,'throne'+d,honey,[[-r,1.64,-l],[-r*.49,1.8,-l],[0,2.06,-l],[r*.49,1.8,-l],[r,1.64,-l]],.069)
  crest(p,1.81,-l+.075,.234,0xffbb60)
 }
 function chest(p,b,anim){
@@ -188,9 +191,9 @@ function chest(p,b,anim){
  })
 }
 function mesh(p,geo,col,x,y,z,w,h,d,map=null,lit=false){
- let mat=reuse('m'+col+'-'+map?.id+'-'+lit,()=>!lit&&metals.has(col)?
-   new T.MeshStandardMaterial({color:col,map,envMap:probe,envMapIntensity:1.55,metalness:.67,roughness:.27}):
-   new (lit?T.MeshBasicMaterial:T.MeshLambertMaterial)({color:col,map}))
+ if(!lit&&!map&&metals.has(col))map=tile('forge')
+ const mat=reuse('m'+col+'-'+map?.id+'-'+lit,()=>map?.userData.pbr&&!lit?
+   new T.MeshStandardMaterial({color:col,map}):new (lit?T.MeshBasicMaterial:T.MeshLambertMaterial)({color:col,map}))
  let m=node(p,new T.Mesh(geo,mat),x,y,z);m.scale.set(w,h,d);m.castShadow=!lit;m.receiveShadow=true;return m
 }
 const box=(p,c,x,y,z,w,h,d,map,lit)=>mesh(p,reuse('b',()=>new T.BoxGeometry()),c,x,y,z,w,h,d,map,lit)
@@ -212,27 +215,111 @@ function halo(p,col,x,y,z,r){
  m.scale.setScalar(r);return m
 }
 // Share mesh data across copies and collapse the static architecture by geometry and texture.
+const finishKey=m=>[m.type,m.map?.id,m.roughness,m.metalness,m.side,m.emissiveIntensity,m.emissive?.getHex(),m.opacity,m.transparent,m.envMap?.id].join('/')
 function batch(p){
  let lists=new Map()
  p.updateMatrixWorld(true)
  const inv=p.matrixWorld.clone().invert()
  p.traverse(o=>{
-   if(!o.isMesh)return
-   const key=o.geometry.id+'-'+o.material.map?.id+'-'+o.material.type+'-'+o.material.roughness+'-'+o.castShadow
+   if(!o.isMesh||o.isInstancedMesh||(o.material.transparent&&!o.material.userData.pack)||o.userData.wick)return
+   const key=o.geometry.id+'-'+finishKey(o.material)+'-'+o.castShadow
    if(!lists.has(key))lists.set(key,[])
    lists.get(key).push(o)
  })
  for(let a of lists.values()){
    if(a.length<2)continue
-   let f=a[0],mat=reuse('white'+f.material.type+f.material.roughness+'-'+f.material.map?.id,()=>{let m=f.material.clone();m.color.set(0xffffff);return m})
+   let f=a[0],mat=reuse('white'+finishKey(f.material),()=>{let m=f.material.clone();m.color.set(0xffffff);return m})
    let m=new T.InstancedMesh(f.geometry,mat,a.length)
    a.forEach((v,i)=>{m.setMatrixAt(i,inv.clone().multiply(v.matrixWorld));m.setColorAt(i,v.material.color);v.removeFromParent()})
    m.castShadow=f.castShadow;m.receiveShadow=true;p.add(m)
  }
 }
+// Painted bestiary. The pupils remain articulated in front of the panel.
+function owlPanel(p,j,anim){
+ const map=paint('owl'+j,320,400,c=>{
+   const g=c.createRadialGradient(160,166,19,160,169,211)
+   g.addColorStop(0,j?'#a56b40':'#617d74');g.addColorStop(1,'#221329')
+   c.fillStyle=g;c.fillRect(0,0,320,400)
+   const oval=(x,y,w,h,tint,a=0)=>{
+     c.beginPath();c.ellipse(x,y,w,h,a,0,tau);c.fillStyle=tint;c.fill()
+   }
+   for(let i=0;i<60;i++)oval(160+131*sin(i*2.4),181+168*cos(i*2.4),1.5,2,'#f3c384')
+   oval(160,343,94,159,'#6b3a2b')
+   for(let k=0;k<8;k++)for(let i=-5;i<=5;i++){
+     let x=161+i*14+(k%2?7:0),y=398-k*18
+     oval(x,y,10,19,(k+i)%2?'#b18252':'#c6975b',i*.084)
+     oval(x,y,5,12,'#805131',i*.084)
+   }
+   for(let s of [-1,1]){
+     oval(160+s*85,342,36,95,'#54344a',s*-.24)
+     for(let i=0;i<18;i++)oval(160+s*(76+16*cos(i*3)),298+i*5,9,23,i%2?'#896044':'#ad7747',-.31*s)
+     oval(160+s*44,184,74,89,'#6f3a32',s*.34)
+     oval(160+s*44,194,61,72,'#e1ba7a',s*.23)
+     for(let i=0;i<54;i++){
+       let a=i*tau/54
+       oval(160+s*44+56*cos(a),188+61*sin(a),4,13,i%3?'#bd844f':'#e6bb85',a-PI/2)
+     }
+     oval(160+s*47,192,42,42,'#4e2431')
+     oval(160+s*47,192,35,35,'#ffc251')
+     oval(160+s*49,145,62,11,'#3e2131',s*-.34)
+   }
+   c.fillStyle='#874222';c.beginPath();c.moveTo(143,216);c.lineTo(160,246);c.lineTo(177,216);c.fill()
+   oval(160,216,15,7,'#ffc365')
+   c.fillStyle=j?'#532e5d':'#164560'
+   c.beginPath();c.moveTo(62,110);c.quadraticCurveTo(133,16,233,38);c.lineTo(210,66);c.lineTo(246,108);c.fill()
+   oval(158,109,125,18,'#e0a94f',-.08);oval(158,105,125,16,'#241738',-.08)
+   c.fillStyle='#f9d287';star(c,159,83,23)
+ })
+ box(p,0xffffff,0,0,.224,2.24,2.83,.04,map)
+ for(let s of [-1,1]){
+   const eye=group(p,s*.328,.055,.254)
+   ball(eye,0x140e24,0,0,0,.132).scale.z=.3
+   ball(eye,0xffefbb,.042,.062,.032,.027,true)
+   anim.push((t,h)=>{
+     eye.position.x=s*.328+.053*Math.tanh((p.position.z-h.z)*.41)
+     eye.position.y=.055+.052*Math.tanh(h.y-p.position.y+1)
+   })
+ }
+}
+function codex(){
+ return paint('tooling',256,256,c=>{
+   let g=c.createRadialGradient(128,128,20,128,128,163)
+   g.addColorStop(0,'#fffaf6');g.addColorStop(1,'#997561')
+   c.fillStyle=g;c.fillRect(0,0,256,256)
+   c.strokeStyle='#ffdb89';c.fillStyle='#ffedbd'
+   for(let i of [9,15,31])c.strokeRect(i,i,256-2*i,256-2*i)
+   c.translate(128,128)
+   for(let j=0;j<4;j++){
+     for(let i=-96;i<=96;i+=17)star(c,i,105,4)
+     c.beginPath();c.ellipse(0,0,70,44,j*PI/4,0,tau);c.stroke()
+     c.rotate(PI/2)
+   }
+   star(c,0,0,47,8)
+ })
+}
+function dial(p,l){
+ const face=paint('dial',512,512,c=>{
+   let g=c.createRadialGradient(256,256,24,256,256,256)
+   g.addColorStop(0,'#ce9e54');g.addColorStop(.64,'#fff0c1');g.addColorStop(1,'#b57638')
+   c.fillStyle=g;c.fillRect(0,0,512,512)
+   c.translate(256,256);c.strokeStyle='#57302e'
+   for(let r of [99,146,209,221,238]){c.beginPath();c.arc(0,0,r,0,tau);c.stroke()}
+   c.fillStyle='#603531';star(c,0,0,92,16)
+   for(let j=0;j<60;j++){
+     c.fillRect(-2,-235,4,j%5?7:15)
+     if(j%5===0){
+       c.font='bold 34px Georgia';c.textAlign='center'
+       c.fillText(['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'][j/5],0,-165)
+     }
+     c.rotate(PI/30)
+   }
+ })
+ mesh(p,reuse('dialGeo',()=>new T.CircleGeometry(1,48)),0xffffff,0,-1.39,l+.093,.96,.96,1,face)
+}
 function book(p,x,y,z,w,d,h,i){
  let c=covers[i%6],q=group(p,x,y,z)
- for(let k of [-1,1])cushion(q,c,0,k*h*.43,0,w,h*.16,d,null)
+ for(let k of [-1,1])cushion(q,c,0,k*h*.43,0,w,h*.16,d,codex())
+ for(let s of [-1,1])box(q,brass,s*w*.397,h*.516,0,w*.009,.008,d*.8)
  for(let s of [-1,1])for(let t of [-1,1])box(q,brass,s*w*.439,h*.51,t*d*.391,w*.085,.018,d*.143)
  for(let k of [-1,0,1])box(q,0xd7aa75,0,k*h*.19,0,w*.955,.01,d*.965)
  box(q,cream,0,0,0,w*.95,h*.8,d*.96)
@@ -242,35 +329,59 @@ function book(p,x,y,z,w,d,h,i){
 function rows(p,y,z,w,count=8){
  for(let j=0;j<count;j++){
    let h=.48+.22*(1+sin(y+j*14)),x=(j-(count-1)/2)*w/count
-   box(p,covers[(j+Math.floor(Math.abs(y)*6))%6],x,y+h/2,z,w/count-.023,h,.45)
-   for(let k of [.14,.78])box(p,brass,x,y+h*k,z+.23,w/count-.05,.035,.02)
+   const color=covers[(j+Math.floor(Math.abs(y)*6))%6]
+   const volume=mesh(p,reuse('spine',C.spine),color,x,y+h/2,z,w/count-.019,h,.443,velvet)
+   volume.geometry.userData.lite=reuse('b',()=>new T.BoxGeometry())
+   if(j%3===0)box(p,brass,x,y+h*.54,z+.27,.089,.096,.014).rotation.z=PI*.25
+   for(let k of [.14,.78])box(p,brass,x,y+h*k,z+.259,w/count-.056,.025,.02)
  }
 }
 function bottle(p,x,y,z,c,s=1){
- let g=group(p,x,y,z);g.scale.setScalar(s)
- let glass=lathe(g,'flacon',[[0,0],[.77,0],[1,.12],[.98,.37],[.76,.49],[.36,.55],[.36,.67]],c,0,0,0,.24,1)
- glass.material=reuse('glass'+c,()=>new T.MeshStandardMaterial({color:c,roughness:.12,metalness:.19,envMap:probe,envMapIntensity:1.9,emissive:c,emissiveIntensity:.23}))
- drum(g,brass,0,.67,0,.117,.08,1,8);drum(g,oak,0,.76,0,.08,.105,1,8)
- box(g,cream,0,.26,.23,.17,.13,.02);box(g,0xffffff,-.085,.325,.174,.034,.085,.025,null,true)
+ const g=group(p,x,y,z);g.scale.setScalar(s)
+ const tall=c===0xdd4e72||c===covers[2]||c===covers[4]
+ const clear=lathe(g,tall?'ampoule':'flacon',tall?
+   [[0,0],[.66,.018],[.69,.55],[.29,.61],[.29,.84],[.39,.86],[.36,.91],[.24,.91]]:
+   [[0,.01],[.69,.01],[.92,.09],[1,.23],[.96,.38],[.77,.49],[.36,.56],[.36,.7],[.46,.72],[.46,.76],[.33,.76]],
+   c,0,0,0,.24,1)
+ clear.material=reuse('decanter',()=>new T.MeshStandardMaterial({color:0xb8edff,roughness:.119,metalness:.16,envMap:probe,envMapIntensity:1.42,transparent:true,opacity:.29,depthWrite:false}))
+ clear.material.userData.pack=true;clear.castShadow=false
+ const wet=lathe(g,tall?'tonic':'elixir',tall?[[0,0],[.625,0],[.636,.45],[.5,.436],[0,.437]]:
+   [[0,0],[.66,0],[.924,.132],[.95,.227],[.874,.368],[.68,.352],[0,.351]],c,0,.025,0,.24,1)
+ wet.material=reuse('liquid'+c,()=>new T.MeshStandardMaterial({color:c,roughness:.2,metalness:.1,emissive:c,emissiveIntensity:.23}))
+ const h=tall?.88:.73
+ drum(g,brass,0,h-.065,0,tall?.094:.113,.049,1,8)
+ drum(g,oak,0,h+.062,0,.077,.139,1.13,8)
+ box(g,cream,0,.244,tall?.163:.231,.167,.119,.012)
+ box(g,wood,0,.245,tall?.173:.24,.048,.045,.009).rotation.z=.785
 }
 function candle(p,x,y,z){
- drum(p,brass,x,y+.04,z,.2,.08);drum(p,cream,x,y+.26,z,.104,.4)
- jewel(p,0xffdb6a,x,y+.6,z,.107);halo(p,0xff8528,x,y+.61,z,1.3)
+ lathe(p,'sconce',[[.94,0],[1,.14],[.56,.23],[.31,.45],[.43,.68],[.92,.82],[1,1],[.44,.95]],brass,x,y,z,.218,.204)
+ lathe(p,'wax',[[0,0],[1,0],[.98,.94],[.86,1],[.41,.95],[0,.93]],cream,x,y+.193,z,.087,.344)
+ drum(p,ink,x,y+.553,z,.014,.1,1,6)
+ const wick=mesh(p,reuse('fire',C.cinder),0xffc33f,x,y+.677,z,.093,.162,.09,null,true)
+ wick.geometry.userData.flame=true;wick.userData.wick=true
+ halo(p,0xff8528,x,y+.68,z,1.3)
 }
 function ornate(p,x,y,z,w,h,c){
  beam(p,c,x,y,z,w,h,.14)
+ cushion(p,oak,x,y,z+.065,w*.84,h*.77,.164,grain,.18)
  for(let s of [-1,1]){
    beam(p,honey,x+s*(w/2-.08),y,z+.09,.07,h-.12,.06)
    beam(p,honey,x,y+s*(h/2-.08),z+.09,w-.12,.07,.06)
+   for(let a of [-1,1])box(p,brass,x+s*(w/2-.11),y+a*(h/2-.123),z+.146,.067,.067,.029).rotation.z=PI*.25
  }
- box(p,brass,x,y,z+.095,.23,.23,.07).rotation.z=PI/4
+ box(p,brass,x,y,z+.16,.152,.152,.033).rotation.z=PI/4
 }
 function cauldron(p,r,c){
- drum(p,ink,0,-r*.87,0,r*.63,r*.6,1.52)
- drum(p,ebony,0,-r*.41,0,r*.96,r*.34,.86)
- circle(p,brass,0,-.17,0,r*.85,.09)
- drum(p,c,0,-.065,0,r*.77,.11,1,26,true)
- for(let k of [-1,1])circle(p,brass,k*r*.92,-.42,0,.21,.23,false)
+ const hull=lathe(p,'kettle',[[0,-1.12],[.45,-1.1],[.72,-.99],[.94,-.77],[1,-.57],[.98,-.38],[.88,-.225],[.827,-.15],[.9,-.122],[.89,-.055],[.79,-.054],[.78,-.19]],0x514254,0,0,0,r,r)
+ hull.material=reuse('blackiron',()=>new T.MeshStandardMaterial({color:0x564f5e,map:tile('forge')}))
+ for(let [y,w,g] of [[-.802,.919,.028],[-.275,.934,.028],[-.087,.868,.055]])circle(p,brass,0,r*y,0,r*w,g)
+ drum(p,c,0,-.065,0,r*.79,.096,1,26,true)
+ for(let j=0;j<14;j++)drum(p,copper,.99*r*sin(j*tau/14),-.41*r,.99*r*cos(j*tau/14),.058,.09,1,6).rotation.x=PI/2
+ for(let k of [-1,1]){
+   circle(p,brass,k*r*.981,-.392*r,0,.245*r,.131,false)
+   drum(p,copper,k*r*.95,-.317*r,0,.099,.149).rotation.z=PI/2
+ }
 }
 function surface(p,w,d,c=oak,h=.24){
  cushion(p,c,0,-h/2,0,w,h,d)
@@ -293,10 +404,14 @@ function platform(p,b,n){
    if(k==='wardrobe'){
      for(let s of [-1,1]){
        ornate(p,s*w*.222,-h*.52,l-.12,w*.43,h-.66,oak)
-       ball(p,gold,s*.16,-h*.5,l+.07,.087)
+       ball(p,gold,s*.16,-h*.5,l+.113,.071)
+       for(let y of [-.22,-.76]){
+         box(p,brass,s*(r-.21),h*y,l+.094,.287,.086,.073)
+         drum(p,brass,s*(r-.114),h*y,l+.085,.042,.192)
+       }
      }
    }else if(k==='drawers'){
-     for(let j=0;j<3;j++){ornate(p,0,-.52-.41*j,l-.1,w-.26,.38,oak);for(let s of [-1,1])ball(p,gold,s*.75,-.53-.41*j,l+.08,.07)}
+     for(let j=0;j<3;j++){ornate(p,0,-.52-.41*j,l-.1,w-.26,.38,oak);for(let s of [-1,1]){drum(p,brass,s*w*.264,-.52-.41*j,l+.092,.063,.078).rotation.x=PI/2;circle(p,gold,s*w*.264,-.58-.41*j,l+.14,.077,.19,false)}}
    }else{
      for(let s of [-1,1])box(p,brass,s*r*.65,-h/2,0,.13,h+.02,d+.02)
      box(p,brass,0,-.32,l,.46,.49,.11);ball(p,ink,0,-.36,l+.05,.075)
@@ -325,9 +440,11 @@ function platform(p,b,n){
    break
  case 'mantel':
    surface(p,w,d,honey)
-   beam(p,0x9b5142,0,-h/2,-.18,w-.23,h-.25,d-.49)
+   box(p,0xbda196,0,-h/2,-.18,w-.23,h-.25,d-.49,tile('masonry'))
+   for(let k of [-1,0,1])drum(p,wood,k*.104,-h+.27,l-.204,.114,1.62,1,11).rotation.z=PI/2+k*.157
+   for(let s of [-1,1])mullion(p,s*(r-.205),-h+1,l-.133,2.05,0xb48060)
    box(p,ink,0,-h+1,l-.36,w*.7,2,.12)
-   for(let j=0;j<9;j++)box(p,0xeb7240,(j-4)*.21,-h+.48,l-.24,.19,.61+sin(j*3)*.42,.23,null,true)
+   for(let j=0;j<9;j++)mesh(p,reuse('fire',C.cinder),j%2?0xff972d:0xffdd60,(j-4)*.19,-h+.51,l-.113,.183,.36+sin(j*3)*.213,.21,null,true)
    for(let s of [-1,1])for(let j=.24;j<h-.36;j+=.46)box(p,0xac6850,s*(r-.23),-h+j,l-.2,.44,.43,.43)
    for(let j=0;j<7;j++)box(p,0xf5b476,1.02*cos(PI*j/6),-h+1.79+.78*sin(PI*j/6),l-.18,.44,.48,.41).rotation.z=PI*j/6
    halo(p,0xff7615,0,-h+.7,l,4)
@@ -336,14 +453,15 @@ function platform(p,b,n){
    surface(p,w,d,honey)
    beam(p,wood,0,-1.34,0,w-.27,2.4,d-.18)
    drum(p,cream,0,-1.39,l,.97,.15,1,32).rotation.x=PI/2;circle(p,brass,0,-1.39,l+.1,.985,.085,false)
-   for(let j=0;j<12;j++)box(p,wood,.79*sin(j*PI/6),-1.39+.79*cos(j*PI/6),l+.09,.065,.185,.05).rotation.z=-j*PI/6
+   dial(p,l)
    for(let [x,y] of [[.45,.42],[-.65,.3]])line(p,ebony,[0,-1.39,l+.13],[x,y-1.39,l+.13],.05)
    ball(p,brass,0,-1.39,l+.15,.1);break
  case 'barrel':
-   drum(p,oak,0,-h/2,0,r*.93,h,1,12)
-   for(let j of [.1,.5,.9])drum(p,brass,0,-h*j,0,r*.966,.106,1,12)
-   for(let j=0;j<12;j++)beam(p,honey,r*.91*sin(j*PI/6),-h/2,r*.91*cos(j*PI/6),.046,h,.046)
-   circle(p,honey,0,-.05,0,r*.91,.06);break
+   for(let j=0;j<14;j++)mesh(p,reuse('stave',C.stave),j%2?oak:honey,0,0,0,r,h,r,grain).rotation.y=j*tau/14
+   drum(p,wood,0,-h*.5,0,r*.866,h,1,20)
+   for(let j of [.086,.23,.77,.914])drum(p,brass,0,-h*j,0,r*(.897+.103*sin(PI*j)),.093,1,28)
+   for(let j of [-3,-2,-1,0,1,2,3])beam(p,j%2?honey:oak,0,-.045,j*r*.226,r*Math.sqrt(1-(j*.226)**2)*1.69,.09,.221*r)
+   circle(p,honey,0,-.053,0,r*.879,.051);break
  case 'pot':cauldron(p,r,0x53ffb7);break
  case 'lamp':
    drum(p,brass,0,-.15,0,r,.26,.96,12)
@@ -373,18 +491,25 @@ function platform(p,b,n){
    jewel(p,light[n],0,.04,0,.146)
    circle(p,gold,0,-.23,0,r*.98,.043)
    for(let t of [.4,.8,.93])circle(p,brass,0,-.06,0,r*t,.062)
-   if(k==='gear')for(let j=0;j<14;j++)box(p,brass,r*.915*sin(j*tau/14),-.18,r*.915*cos(j*tau/14),.29,.34,.34).rotation.y=j*tau/14
+   if(k==='gear')mesh(p,reuse('milled14',()=>C.wheel(14)),brass,0,-.174,0,r,r,2.22).rotation.x=-PI/2
    for(let j=0;j<6;j++)jewel(p,a,r*.6*sin(j*PI/3),-.05,r*.6*cos(j*PI/3),.084)
    break
  case 'planet':
-   let planet=ball(p,[0xab5490,0x436ecb,0x179ba8][i%3],0,-.88,0,r)
+   let planet=sphereMap(p,[0xab5490,0x436ecb,0x179ba8][i%3],0,-.88,0,r)
    planet.scale.y=.87
    for(let j of [-.6,-.4,.15,.34])circle(p,j<0?0xb480cd:0x79cfff,0,-.88+.87*j,0,r*Math.sqrt(1-j*j),.034)
    circle(p,gold,0,-.85,0,r*1.25,.077).rotation.x=1.3
    drum(p,brass,0,-.065,0,r*.91,.13,1,24);circle(p,a,0,.01,0,r*.78)
    break
  case 'bridge':
-   box(p,0x546acb,0,-.14,0,w,.26,d)
+   const pane=cushion(p,0xa7dfff,0,-.14,0,w,.26,d,null,.067)
+   pane.material=reuse('starglass',()=>new T.MeshStandardMaterial({color:0x6199fc,roughness:.19,metalness:.27,transparent:true,opacity:.66,emissive:0x2d4092,depthWrite:false}))
+   for(let j=0;j<8;j++){
+     const a=j*PI/4,pt=k=>[r*.85*sin(k),.01,l*.85*cos(k)]
+     line(p,0xbbefff,pt(a),pt(a+PI*.75),.012)
+     jewel(p,0xdfffff,...pt(a),j%2?.046:.071)
+     line(p,gold,pt(a),[0,-.426,0],.023)
+   }
    for(let x of [-.84,0,.84])jewel(p,cream,x,0,0,.096)
    for(let z of [-l,l])box(p,a,0,-.09,z,w,.11,.08,null,true)
    break
@@ -402,29 +527,227 @@ function platform(p,b,n){
    for(let s of [-1,1])box(p,gold,s*w*.335,.017,d*.302,.13,.022,.13,null,true).rotation.y=PI/4
  }
 }
-function windowBay(q,n,y){
- const p=group(q,0,y,.12),w=4.8,h=n===3?8:5.7
- box(p,0xffffff,0,0,0,w,h,.14,vista(n),true)
+function landscape(n){
+ // Re-use the manor's own painted valley, sampling only the distant mountains.
+ return reuse('valley'+n,()=>{
+   const picture=vista(n),c=document.createElement('canvas'),ctx=c.getContext('2d')
+   c.width=768;c.height=1024
+   ctx.drawImage(picture.image,0,0)
+   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
+   const img=new Image()
+   img.onload=()=>{
+     ctx.drawImage(img,img.width*.319,img.height*.142,img.width*.359,img.height*.852,0,0,768,1024)
+     const grad=ctx.createLinearGradient(0,0,0,1024)
+     grad.addColorStop(0,['#67bfffed','#07898a82','#0c798f8d','#3921a022','#32173966','#491d4d55'][n])
+     grad.addColorStop(.61,['#ffdc9cca','#ffed998a','#5defd877','#8152ff50','#e690a644','#d788d255'][n])
+     grad.addColorStop(1,n===0?'#377d9988':'#30204a65')
+     ctx.fillStyle=grad;ctx.fillRect(0,0,768,1024)
+     if(n===0||n===3||n===4){
+       const g=ctx.createRadialGradient(479,324,49,479,324,210)
+       g.addColorStop(0,'#fffde6');g.addColorStop(.04,'#fffada99');g.addColorStop(1,'#a2d4ff00')
+       ctx.fillStyle=g;ctx.fillRect(0,0,768,1024)
+     }
+     t.needsUpdate=true
+   }
+   if(typeof Image!=='undefined')img.src=new URL('./valley.webp',import.meta.url)
+   return t
+ })
+}
+function mullion(p,x,y,z,h,c){
+ const foot=h*.5
+ lathe(p,'pillar',[[.94,0],[1,.013],[1,.027],[.72,.035],[.71,.053],[.61,.062],[.64,.3],[.58,.917],[.73,.935],[.76,.956],[1,.979],[1,1]],c,x,y-foot,z,.32,h)
+ for(let s of [-1,1])drum(p,brass,x,y+s*h*.438,z,.252,.108)
+}
+function windowBay(q,n,y,anim){
+ const p=group(q,0,y,.12),h=n===3?8:5.7,top=h/2-1.68
+ mesh(p,reuse('arch'+h,()=>C.arch(h)),0xffffff,0,0,.082,1,1,1,landscape(n),true)
+ // The curved archivolt, inner brass lining and trefoil surround share a centre.
+ for(let k=0;k<2;k++){
+   let trim=curve(p,'archivolt'+k,k?brass:wood,Array.from({length:15},(_,j)=>{
+     let a=j*PI/14
+     return [(k?2.36:2.52)*cos(a),(k?1.64:1.75)*sin(a)**1.37,k?.285:.137]
+   }),k?.036:.186)
+   trim.position.y=top
+ }
  for(let s of [-1,1]){
-   beam(p,honey,s*w/2,0,.13,.24,h+.6,.3)
-   beam(p,oak,0,s*h/2,.12,w+.68,.3,.48)
-   beam(p,wood,s*.88,0,.13,.083,h,.14)
-   beam(p,wood,0,s*h*.27,.13,w,.09,.16)
-   beam(p,brass,s*(w/2-.49),h/2-.48,.16,.13,1.42,.15).rotation.z=s*.785
-   if(n<3){
-     const shade=colors[n]
-     for(let j=0;j<4;j++)drum(p,shade,s*(w/2+.24-j*.22),0,.29,.238,h+.11,1.32,10)
-     box(p,brass,s*(w/2-.09),-.8,.29,1.09,.22,.59)
+   mullion(p,s*2.52,-.84,.18,h-1.63,n===3?0xab9cb0:oak)
+   beam(p,wood,s*.82,-.84,.16,.098,h-1.65,.18)
+   beam(p,brass,s*2.36,-.84,.285,.051,h-1.64,.05)
+   let arc=curve(p,'archfan'+s,wood,[[s*2.22,0,.16],[s*1.83,.56,.16],[s*1.27,.8,.16],[s*.824,0,.16]],.062)
+   arc.position.y=top
+   if(n<2&&anim){
+     const fabric=mesh(p,reuse('curtain'+s,()=>C.drape(s)),n===0?0xa82e38:0x155f51,0,0,.48,1,h+.38,1,velvet)
+     fabric.material.side=T.DoubleSide
+     const tie=group(p,s*2.47,-h*.12,.51)
+     drum(tie,brass,0,0,0,.42,.18,1.02).scale.z=.3
+     line(tie,gold,[0,0,.28],[-s*.16,-.51,.3],.027)
+     lathe(tie,'tassel',[[1,0],[.58,.6],[.26,.69],[.63,.8],[.54,.95],[0,1]],brass,-s*.16,-.88,.3,.103,.42)
    }
  }
- jewel(p,gold,0,h*.27,.23,.2)
+ beam(p,oak,0,-h/2,.27,5.62,.26,.76)
+ beam(p,honey,0,-h/2-.16,.19,5.31,.1,.56)
+ for(let i=0;i<3;i++)beam(p,wood,0,top-(h-1.68)*i/3,.155,4.76,.097,.139)
+ circle(p,brass,0,top+.626,.18,.58,.084,false)
+ for(let i=0;i<6;i++)line(p,honey,[0,top+.626,.18],[.55*cos(i*PI/3),top+.626+.55*sin(i*PI/3),.18],.029)
+ jewel(p,gold,0,top+.626,.2,.16)
 }
-function walls(base,map){
+function engraving(p,n,y){
+ const g=group(p,0,y,.21)
+ const print=paint('print'+n,512,512,c=>{
+   const g=c.createRadialGradient(256,256,2,256,256,286)
+   g.addColorStop(0,n===3?'#325181':'#795343');g.addColorStop(1,'#211731')
+   c.fillStyle=g;c.fillRect(0,0,512,512)
+   c.translate(256,256);c.strokeStyle='#edca87';c.fillStyle='#ffe0a6'
+   for(let j=0;j<90;j++){
+     let r=206*Math.sqrt(j/90)
+     star(c,r*sin(j*2.4),r*cos(j*2.4),j%9===1?10:3)
+   }
+   for(let r of [62,102,146,209,221,238]){
+     c.lineWidth=r===221?4:1.6;c.beginPath();c.arc(0,0,r,0,tau);c.stroke()
+     c.beginPath();c.ellipse(0,0,r*.66,r,.73,0,tau);c.stroke()
+   }
+   for(let j=0;j<96;j++){
+     c.fillRect(-1,221,2,j%4?7:15);c.rotate(PI/48)
+   }
+   star(c,0,0,59,12)
+ })
+ box(g,ebony,0,0,0,3.41,3.72,.18)
+ box(g,0xffe7be,0,0,.111,3.13,3.44,.05,print)
+ for(let s of [-1,1]){
+   beam(g,honey,1.65*s,0,.11,.21,3.8,.18)
+   beam(g,honey,0,s*1.79,.11,3.52,.23,.18)
+   box(g,brass,s*1.52,0,.2,.047,3.45,.066)
+   box(g,brass,0,s*1.66,.2,3.08,.047,.066)
+ }
+}
+function wallDetails(p,n,H,side){
+ for(let s of [-1,1]){
+   const x=s*5.64
+   if(n===1){
+     let ladder=group(p,x+s*1.51,0,1.25)
+     ladder.rotation.x=-.079
+     for(let k of [-1,1])beam(ladder,honey,k*.38,4,0,.098,8,.121)
+     for(let i=0;i<15;i++)drum(ladder,oak,0,.25+i*.522,0,.058,.81).rotation.z=PI/2
+     for(let y of [H*.5,H-.36]){
+       for(let j=0;j<5;j++)beam(p,oak,x,y-.12*j,.68,4.4-.14*j,.133,.76-.064*j)
+     }
+   }
+   if(n===2){
+     const bundle=group(p,x,3.98,.93)
+     for(let i=-1;i<=1;i++){
+       let g=group(bundle,i,0,0)
+       line(g,0xa88454,[0,.82,0],[0,.12,0],.024)
+       for(let j=0;j<7;j++){
+         const leaf=mesh(g,reuse('herb',()=>C.patch(3,5,(u,v)=>[(u-.5)*sin(v*PI)*.18,-.97*v,.15*v*v+.046*sin(u*PI)])),[0x76a043,0xbf9956,0x537646][j%3],0,0,0,1,1,1)
+         leaf.material.side=T.DoubleSide;leaf.rotation.set(.26+.21*cos(j),j*2.4,.33*sin(j),'YXZ')
+       }
+       drum(g,honey,0,0,0,.093,.132)
+     }
+     for(let y=2;y<H;y+=5){
+       drum(p,copper,s*10.1,y,.46,.32,.14)
+       for(let j=0;j<6;j++)drum(p,brass,s*10.1+.287*sin(j*PI/3),y,.46+.287*cos(j*PI/3),.039,.212,1,6)
+     }
+   }
+   if(n===3){
+     for(let j=0;j<2;j++)mullion(p,x-s*2,H*(.25+.5*j),.49,H*.5,0xa79bb9)
+     for(let y of [1.32,H*.5+1.31]){
+       beam(p,ebony,x,y,.53,3.26,.19,.85)
+       const g=group(p,x,y+.94,.58)
+       sphereMap(g,0x79a8c9,0,0,0,.65)
+       circle(g,brass,0,0,0,.752,.055,false);circle(g,brass,0,0,0,.708,.028).rotation.x=.94
+       drum(g,gold,0,-.724,0,.27,.25,.6)
+     }
+   }
+   if(n===4){
+     const g=group(p,x,.01,.88)
+     for(let i=0;i<3;i++){
+       let a=group(g,i===2?.18:(i-.5)*1.44,.64+1.25*(i>>1),0)
+       a.rotation.y=.07*sin(i*3+side)
+       for(let j=0;j<4;j++)beam(a,oak,0,j*.3-.45,0,1.28,.287,1.18)
+       for(let s of [-1,1]){
+         beam(a,wood,s*.56,0,.61,.143,1.27,.102)
+         beam(a,wood,0,s*.556,.61,1.28,.134,.09)
+         for(let t of [-1,1])drum(a,brass,s*.558,t*.55,.68,.039,.043,1,6).rotation.x=PI/2
+       }
+       beam(a,honey,0,0,.63,1.43,.107,.079).rotation.z=.785
+     }
+     const rope=curve(p,'rope'+s,0xb0865d,[[s*2,0,.6],[s*3,-.67,.67],[s*5.6,-1.7,.74],[s*8,0,.61]],.046)
+     rope.position.y=H-.28
+     for(let j=0;j<4;j++)beam(p,wood,s*(2.6+j*2.42),H-.61,.56,.25,1.65,.31).rotation.z=s*.74
+   }
+ }
+}
+function sphereMap(p,c,x,y,z,r){
+ return mesh(p,reuse('globe',()=>new T.SphereGeometry(1,28,18)),c,x,y,z,r,r,r,tile('marble'))
+}
+function entrance(p){
+ const woodwork=group(p,0,0,.09)
+ mesh(woodwork,reuse('portico',()=>C.arch(4.41)),ebony,0,2.205,.044,.61,1,1,grain)
+ for(let j=-4;j<=4;j++){
+   let h=2.61+1.6*Math.sqrt(1-(j/4.5)**2)
+   beam(woodwork,j%2?oak:0xa3613c,.302*j,h/2,.116,.292,h,.109)
+ }
+ for(let s of [-1,1]){
+   mullion(woodwork,1.51*s,1.3,.15,2.6,wood)
+   for(let y of [.53,2.44]){
+     box(woodwork,ebony,s*.9,y,.218,1.04,.111,.063)
+     for(let i=0;i<3;i++)drum(woodwork,brass,s*(.57+i*.36),y,.264,.04,.034,1,7).rotation.x=PI/2
+   }
+   for(let j=0;j<7;j++){
+     let a=j*PI/14
+     cushion(woodwork,j%2?0xa38573:0xb4937a,s*1.52*cos(a),2.71+1.65*sin(a),.16,.386,.327,.38,null,.08).rotation.z=s*a
+   }
+ }
+ crest(woodwork,3.37,.246,.396,gold)
+ circle(woodwork,brass,.75,1.33,.327,.171,.189,false)
+ drum(woodwork,brass,.75,1.46,.262,.111,.182).rotation.x=PI/2
+}
+function pinion(p,c,x,y,z,size,count,anim,angular){
+ const part=group(p,x,y,z)
+ mesh(part,reuse('milled'+count,()=>C.wheel(count)),c,0,0,0,size,size,size)
+ for(let k of [.25,.824])circle(part,gold,0,0,.081*size,size*k,.027,false)
+ drum(part,ink,0,0,0,.151*size,size*.4).rotation.x=PI/2
+ drum(part,brass,0,0,.2*size,.099*size,size*.067,1,6).rotation.x=PI/2
+ batch(part)
+ anim.push((t,h,q)=>{
+   part.visible=q>0
+   part.rotation.z=angular(t)
+ })
+}
+function spellFilaments(root,anim,q,route){
+ // One buffer for the three strands of a cast. The envelope fades with
+ // spell age, so an effect never lingers on either weapon.
+ const steps=27,g=new T.BufferGeometry()
+ const pos=new T.BufferAttribute(new Float32Array(3*steps*2*3),3)
+ g.setAttribute('position',pos)
+ const m=new T.LineBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+ const filaments=node(root,new T.LineSegments(g,m))
+ filaments.userData.owned=true;filaments.frustumCulled=false
+ anim.push((t,h,quality)=>{
+   const age=t-q.cast,k=q.fx,life=k===2?.41:.74
+   filaments.visible=quality>0&&age>=0&&age<life&&k!==3
+   if(!filaments.visible)return
+   const dest=q.focus===-1?q.branch[1]:route[q.focus]
+   if(!dest&&k!==2){filaments.visible=false;return}
+   m.color.set([0xffdb71,0x82efff,0xdb91ff][k])
+   m.opacity=.8*sin(PI*age/life)
+   const dx=k===2?-q.dx*2.7:dest.x-h.x,dy=k===2?.116:dest.y-h.y-1.11,dz=k===2?-q.dz*2.7:dest.z-h.z
+   for(let j=0;j<3;j++)for(let i=0;i<steps;i++)for(let a=0;a<2;a++){
+     const u=(i+a)/steps,v=u*12+t*7+j*tau/3,r=.13*sin(u*PI)
+     pos.setXYZ((j*steps+i)*2+a,h.x+u*dx+r*cos(v),h.y+1.18+dy*u+r*sin(v)+sin(u*PI)*.286,h.z+u*dz+r*sin(v))
+   }
+   pos.needsUpdate=true
+ })
+}
+function walls(base,map,anim){
  let {n,y:H}=map
  const skin=group(base);skin.scale.set(1.4,1,1.4)
  for(let side=0;side<4;side++){
    let p=group(skin);p.rotation.y=(1-side)*PI/2;p.translateZ(-12)
-   for(let j=0;j<24;j++){
+   wallDetails(p,n,H,side)
+   if(side===3)entrance(p)
+   if(n===2||n===3)box(p,n===2?0x639299:0x716994,0,H/2,-.14,24,H,.28,tile('masonry'))
+   else for(let j=0;j<24;j++){
      let col=[0x9c5e40,0x23504b,0x226173,0x333662,0x493349][n]
      beam(p,col,0,(j+.5)*H/24,-.14,24,H/24-.016,.28)
    }
@@ -445,13 +768,14 @@ function walls(base,map){
        }
      }else{
        for(let y of [H*.25,H*.75]){
+         if(n===3||n===0&&x>0){engraving(q,n,y);continue}
          let banner=group(q,0,y,.2)
          box(banner,0xffffff,0,0,0,2.4,4,.09,fabric(n))
          for(let s of [-1,1])drum(banner,brass,0,s*2,0,.10,2.95).rotation.z=PI/2
        }
      }
    }
-   for(let y of [H*.25,H*.75])windowBay(p,n,y)
+   for(let y of [H*.25,H*.75])windowBay(p,n,y,anim)
    for(let x of [-10.1,10.1])for(let y of [H*.23,H*.7]){
      if(n===2){
        if(y>H*.5)continue
@@ -461,8 +785,8 @@ function walls(base,map){
        beam(p,oak,x,y,.47,2,.15,1.06)
        if(n===0||n===1)rows(p,y+.08,.45,1.9,6)
        if(n===4){
-         for(let j=0;j<=6;j++)line(p,0xae9bbd,[x-1,y+1.9,.45],[x+cos(j*.26)*2-1,y+1.9-2*sin(j*.26),.45],.014)
-         for(let v of [.55,1,1.5,1.92])line(p,0xae9bbd,[x-1+v,y+1.9,.45],[x-1,y+1.9-v,.45],.015)
+         const web=node(p,new T.LineSegments(reuse('webs',C.net),reuse('silk',()=>new T.LineBasicMaterial({color:0xd9d3e2,transparent:true,opacity:.38}))),x-1,y+1.9,.45)
+         anim.push(t=>{web.rotation.x=.062*sin(1.71*t+x)})
        }
        candle(p,x,y+.095,.83)
      }
@@ -497,23 +821,79 @@ function walls(base,map){
    beam(base,honey,-10.8,H+3.16,12,.26,.34,4.5)
  }
 }
+function sunbeams(live,map,anim){
+ const {n,y:H}=map
+ const streak=paint('daybeam',128,256,(c,w,h)=>{
+   const a=c.createLinearGradient(0,0,w,0)
+   for(let [k,d] of [[0,0],[.1,.42],[.26,.21],[.38,.83],[.4,.51],[.53,.39],[.57,.82],[.8,.41],[1,0]])a.addColorStop(k,'rgba(255,255,255,'+d+')')
+   c.fillStyle=a;c.fillRect(0,0,w,h)
+   c.globalCompositeOperation='destination-in'
+   const b=c.createLinearGradient(0,0,0,h)
+   b.addColorStop(0,'#fff0');b.addColorStop(.05,'#fff');b.addColorStop(.64,'#fff3');b.addColorStop(1,'#fff0')
+   c.fillStyle=b;c.fillRect(0,0,w,h)
+ })
+ const tint=[0xffd18a,0xffebb2,0x86ffdd,0x889fff,0xcac1ff][n]
+ const rays=group(live)
+ for(let side of [-1,1])for(let row of [.25,.75]){
+   let g=group(rays,0,H*row,side*16.14)
+   if(side>0)g.rotation.y=PI
+   const ray=mesh(g,reuse('ray',()=>C.patch(4,4,(u,v)=>[(u-.5)*(1.23-.43*v)+(v-1)*.23,v*1.23-1,1-v])),tint,0,1.42,0,n===4?2:6,7.96,9.33)
+   ray.material=reuse('shaft'+n,()=>new T.MeshBasicMaterial({map:streak,transparent:true,color:tint,blending:T.AdditiveBlending,opacity:.162,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}))
+   ray.castShadow=false;ray.receiveShadow=false
+   if(row<.5){
+     const patch=mesh(g,reuse('sunpatch',()=>new T.PlaneGeometry()),tint,-1.34,.057-H*row,6.11,6,6.8,1)
+     patch.rotation.set(-PI*.5,0,.24)
+     patch.material=reuse('bright'+n,()=>new T.MeshBasicMaterial({map:glow,transparent:true,color:tint,opacity:.32,depthWrite:false,blending:T.AdditiveBlending}))
+     patch.castShadow=false
+   }
+ }
+ anim.push((t,h,q)=>{rays.visible=q===2})
+}
+function footShadows(base,map){
+ const flat=group(base)
+ for(const p of map.route.slice(1,-1)){
+   if(p.y-p.h>.14||p.drift||p.lift||p.falling||p.bridge)continue
+   const s=mesh(flat,reuse('contact',()=>new T.PlaneGeometry()),ink,p.x,.051,p.z,p.width*1.86,p.length*2,1)
+   s.rotation.set(-PI/2,0,p.a)
+   s.material=reuse('shadeFloor',()=>new T.MeshBasicMaterial({map:glow,color:0x230f23,transparent:true,opacity:.81,depthWrite:false}))
+   s.castShadow=false;s.receiveShadow=false
+ }
+}
+function wake(g,fn){
+ const pos=g.attributes.position
+ const rest=pos.array.slice()
+ return t=>{
+   for(let i=0;i<pos.count;i++)pos.setZ(i,rest[i*3+2]+fn(g.attributes.uv.getX(i),g.attributes.uv.getY(i),t))
+   pos.needsUpdate=true
+ }
+}
 function interior(base,live,map,anim){
  const {n,y:H}=map
  let boards=group(base);boards.scale.set(1.4,1,1.4)
  for(let j=0;j<32;j++)for(let k=0;k<4;k++){
    let b=beam(boards,[oak,0x985938,0xab6942,0x955033][(j+3*k)%4],(k-1.5)*6,-.16,(j-15.5)*.75,5.982,.32,.737)
-   if(n>0)b.material=reuse('floor'+n+((j+k)%2),()=>new T.MeshLambertMaterial({color:[oak,0x625048,0x425560,0x403864,0x563e43][n],map:grain}))
+   if(n>0)b.material=reuse('floor'+n+((j+k)%2),()=>new T.MeshStandardMaterial({color:[oak,0x986952,0x6a848e,0x69618b,0x815b56][n],map:grain}))
  }
  box(base,0xffffff,0,.018,0,10,.032,13,fabric(n))
- walls(base,map)
+ walls(base,map,anim)
+ sunbeams(live,map,anim);footShadows(base,map)
+ if(n<2)for(let s of [-1,1]){
+   const g=reuse('curtain'+s,()=>C.drape(s))
+   const flutter=wake(g,(u,v,t)=>.122*(1-v)**3*sin(2*t+u*5+s))
+   anim.push((t,h,q)=>{if(q)flutter(t)})
+ }
  for(let j=0;j<5;j++)beam(base,oak,0,.145*(j+1),5-j*.69,3-.05*j,.29*(j+1),.68)
  for(let s of [-1,1]){
    line(base,wood,[1.36*s,.78,5.25],[1.36*s,2.12,2.08],.105)
-   for(let j=0;j<5;j++)drum(base,honey,1.36*s,.45+.31*j,5-j*.69,.081,.87)
+   for(let j=0;j<5;j++)lathe(base,'spindle',[[1,0],[.58,.11],[.51,.35],[.88,.5],[.47,.65],[.38,.86],[1,1]],honey,1.36*s,.015+.31*j,5-j*.69,.109,.87)
  }
  for(let j=0;j<5;j++){
    let g=group(live,sin(j*2.7),2+j*.42,1.92-j*.21)
-   beam(g,oak,0,0,0,1.37,.19,.55).rotation.z=j*1.41
+   mesh(g,reuse('shattered',C.torn),oak,0,0,0,1.37,.19,.55,grain).rotation.z=j*1.41
+   for(let k=0;k<3;k++){
+     const splint=mesh(g,reuse('splinter',()=>new T.ConeGeometry(1,1,4)),honey,.4*cos(j*1.41),.4*sin(j*1.41),k*.143-.14,.035,.59,.049)
+     splint.rotation.z=j*1.41-PI/2+.24*sin(k)
+   }
    jewel(g,0xff558d,.35,0,0,.086);anim.push(t=>{g.visible=n!==2||!map.quest.scene;g.rotation.y=t*.27+j;g.position.y=2+j*.42+.21*sin(t+j)})
  }
  if(n===0){
@@ -568,24 +948,117 @@ function interior(base,live,map,anim){
  if(n===4){
    let g=group(live,0,0,-1.7);anim.push(t=>{g.scale.y=1+.049*sin(t*4);g.rotation.z=.038*cos(t*3)})
    beam(g,wood,0,1,0,2.4,2,1.7)
-   for(let j=-6;j<=6;j++)drum(g,0xb9a7a5,j*.2,1.08,0,1+sin(j)*.04,2.16,.85).scale.x=.22
+   mesh(g,reuse('dusted',C.cover),0xc0ad9c,0,0,0,1,1,1,velvet)
    circle(g,brass,0,2.28,0,.61,.09,false).rotation.z=.22
  }
 }
 function rooftop(base,live,anim){
+ const moon=paint('moon',256,256,c=>{
+   const g=c.createRadialGradient(128,128,40,128,128,128)
+   for(let [v,k] of [[0,'#fffae5'],[.11,'#ffedc9'],[.123,'#ffde8d88'],[.23,'#f8e0b558'],[1,'#93aaff00']])g.addColorStop(v,k)
+   c.fillStyle=g;c.fillRect(0,0,256,256)
+   for(let i=1;i<72;i++){
+     c.fillStyle='#755b9713';c.beginPath()
+     c.arc(128+4.9*Math.sqrt(i)*cos(2.4*i),128+4.9*Math.sqrt(i)*sin(2.4*i),1+2.6*(1+sin(i)),0,tau);c.fill()
+   }
+ })
+ const disk=node(base,new T.Sprite(reuse('moonlight',()=>new T.SpriteMaterial({map:moon,transparent:true,fog:false,depthWrite:false}))),16,10,-49)
+ disk.scale.setScalar(16)
+ const slate=[0x865364,0x684966,0x9c5e55,0x684659,0x79485c,0x624965]
+ const roof=reuse('pantile',C.shingle)
+ // Keep the full set of individually curved tiles only at the top tier.
+ // Lower tiers share a ridged sheet and four sloped skirts. Materials are
+ // baked in panel coordinates, independent of arena height and collisions.
+ const sheet=group(live)
+ const clay=reuse('kiln',()=>new T.MeshBasicMaterial({map:tile('pantiles'),color:0xe1d5ff}))
+ const panel=node(sheet,new T.Mesh(reuse('ridgeSheet',()=>{
+   const g=C.patch(48,36,(u,v)=>[u*24-12,-.07-.037*cos(u*24*tau),12-v*24])
+   const uv=g.attributes.uv
+   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*6,uv.getY(i)*9)
+   return g
+ }),clay))
+ panel.position.y=-.002
+ for(let x of [-7,7])for(let z of [-5,5]){
+   const shade=mesh(sheet,reuse('contact',()=>new T.PlaneGeometry()),ink,x-.44,.003,z-.32,5,4,1)
+   shade.rotation.x=-PI/2;shade.castShadow=false
+   shade.material=reuse('stackshade',()=>new T.MeshBasicMaterial({map:glow,transparent:true,color:0x1b0b16,opacity:.73,depthWrite:false}))
+ }
+ for(let j=0;j<4;j++){
+   const edge=group(sheet);edge.rotation.y=j*PI*.5;edge.translateZ(12)
+   const skirt=node(edge,new T.Mesh(reuse('skirt',()=>{
+     const g=C.patch(4,2,(u,v)=>[(u-.5)*(32-8*v),-3.1+3*v,4*(1-v)])
+     const uv=g.attributes.uv
+     for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*7,uv.getY(i)*1.75)
+     return g
+   }),clay))
+   skirt.receiveShadow=true
+ }
+ anim.push((t,h,q)=>{
+   sheet.visible=q<2
+   clay.color.set(0xe1d5ff).multiplyScalar(t%6.73<.14||t%6.73>.29&&t%6.73<.37?1.54:1)
+ })
  for(let j=0;j<36;j++)for(let k=0;k<24;k++){
-   let m=box(base,[0x614269,0x50335b,0x804858,0x6a3b62][(k+j*3)%4],k-11.5+j%2*.35,-.118,(j-17.5)*.6667,.985,.18,.69);m.rotation.x=-.077
+   const x=k-11.5+((j%2)-.5)*.24
+   mesh(base,roof,slate[Math.floor(3+2.99*sin(7*k+j*3.4+sin(k+j)))],x,-.098,(j-17.5)*.6667,1.017,.98,.727,tile('shale'))
+ }
+ // Sloping eaves extend below and outside the unchanged combat square.
+ for(let j=0;j<4;j++){
+   let edge=group(base);edge.rotation.y=j*PI*.5;edge.translateZ(12)
+   for(let r=0;r<7;r++)for(let i=-12-r;i<12+r;i++){
+     const x=i+.5+r%2*.18
+     if(Math.abs(x)>12+r*.54)continue
+     mesh(edge,roof,slate[(r+Math.abs(i))%6],x,-.29-r*.424,.259+r*.555,1.024,1,.76,tile('shale')).rotation.x=.655
+   }
+   beam(edge,ebony,0,-.17,0,24,.25,.27)
+   for(let k=-11;k<12;k+=2){
+     beam(edge,wood,k,-1.82,1.92,.17,.22,5.22).rotation.x=.659
+     box(edge,brass,k,-.106,0,.165,.214,.285)
+   }
  }
  for(let x of [-7,7])for(let z of [-5,5]){
-   for(let j=0;j<10;j++)for(let k of [-1,1])box(base,j%2?0x79415a:0x9a5354,x+k*.448,.15+j*.3,z,.885,.286,1.78)
-   box(base,ebony,x,3.1,z,2.09,.24,2.09)
-   drum(base,ink,x,3.23,z,.65,.08)
+   box(base,0xb88980,x,1.217,z,1.79,2.434,1.79,tile('masonry'))
+   for(let y of [.22,2.18,2.47])cushion(base,y===2.47?0xa57466:0x705063,x,y,z,y===2.47?2.08:1.93,.233,y===2.47?2.08:1.93,null,.075)
+   for(let k of [-1,1]){
+     lathe(base,'terracotta',[[1,0],[.8,.24],[.72,.59],[.86,.68],[.86,.81],[.73,.86],[.73,.99],[.53,1],[.51,.76]],0x95584b,x+.426*k,2.54,z,.39,.66)
+     drum(base,ink,x+.426*k,3.106,z,.21,.03)
+     drum(base,brass,x+.426*k,2.732,z,.317,.059)
+   }
+   for(let s of [-1,1])for(let j of [-1,1])box(base,0x443347,x+s*.84,1.2,z+j*.84,.15,1.94,.15)
+   for(let k=0;k<4;k++){
+     const puff=node(live,new T.Sprite(reuse('chimneySmoke'+k,()=>new T.SpriteMaterial({map:glow,color:0xbbafc8,depthWrite:false,transparent:true}))))
+     anim.push((t,h,q)=>{
+       puff.visible=q===2
+       const f=(t*.24+k*.25)%1
+       puff.position.set(x+f*f*4,3.191+2.88*f,z+sin(f*3))
+       puff.scale.setScalar(.85+f*2.88)
+       puff.material.opacity=.29*sin(f*PI)
+     })
+   }
  }
- for(let j=0;j<42;j++){
-   let g=group(base,30*sin(j*2.4),-6+sin(j)*6,30*cos(j*2.4))
-   drum(g,0x292041,0,-10,0,2.4,20,1,8)
-   drum(g,0x3c214f,0,3.2,0,2.87,6.4,0,8)
-   for(let k=0;k<8;k++)box(g,cream,2.25*sin(k*PI/4),-1.5,2.25*cos(k*PI/4),.47,.96,.44,null,true)
+ // The silhouette breaks into clusters of spires, dormers and warm inhabited towers.
+ for(let j=0;j<36;j++){
+   let a=j*2.4,r=29+11*sin(j*27)**2
+   let g=group(base,r*sin(a),-7+sin(j)*5+3*cos(j*6.43),r*cos(a))
+   g.rotation.y=a+PI;g.scale.setScalar(.74+.32*sin(j)**2)
+   drum(g,0x55445a,0,-10,0,2.4,20,1,10)
+   lathe(g,'spire',[[1,-.12],[1,0],[.77,.16],[.29,.57],[.11,.82],[.02,1]],j%2?0x503857:0x34445c,0,0,0,2.96,5.47+j%4)
+   for(let k=0;k<5;k++)box(g,0xffd77e,2.28*sin(k*PI/5-PI*.4),-1.6,2.28*cos(k*PI/5-PI*.4),.47,.96,.44,null,true).rotation.y=k*PI/5-PI*.4
+   for(let y of [-2.32,-.61])drum(g,0x29253c,0,y,0,2.49,.21,1,10)
+   if(j%4===0){
+     let flag=group(live,g.position.x,g.position.y+(5.47+j%4)*g.scale.y,g.position.z)
+     drum(flag,brass,0,.51,0,.062,1.4)
+     const vane=mesh(flag,reuse('vane',()=>C.patch(10,2,(u,v)=>[u*2,v*(1-.79*u)+.31*u,.21*sin(7*u)])),0xca5b4b,0,.23,0,1,1,1,velvet)
+     vane.material.side=T.DoubleSide
+     anim.push((t,h,q)=>{flag.visible=q>0;vane.rotation.y=.27*sin(t*3+j)})
+   }
+ }
+ for(let j=0;j<13;j++){
+   const band=node(live,new T.Sprite(reuse('skyCloud'+(j%2),()=>new T.SpriteMaterial({map:glow,color:j%2?0xe2cffe:0x432c60,transparent:true,opacity:.32,depthWrite:false,fog:false}))))
+   band.scale.set(35,5+j%5,1)
+   anim.push(t=>{
+     const a=j*2.39+t*(.016+.006*cos(j))
+     band.position.set(44*sin(a),6+sin(j*3.2)*6,44*cos(a))
+   })
  }
  for(let r of [4.1,4.42])circle(base,0xebaa65,0,.03,0,r,.009)
  for(let j=0;j<16;j++)jewel(base,light[4],4.24*sin(j*PI/8),.05,4.24*cos(j*PI/8),.14)
@@ -817,8 +1290,9 @@ function trap(root,p,anim){
 }
 // Cost of a swarm is one draw call. Reuse a transform for every particle.
 function swarm(root,count,shape,color,anim,update){
- const mat=reuse('swarm'+color,()=>new T.MeshBasicMaterial({color}))
- const geo=reuse('swarmGeo'+shape,()=>shape==='spark'?new T.OctahedronGeometry():new T.BoxGeometry())
+ const mat=reuse('swarm'+shape+color,()=>new T.MeshBasicMaterial({color,side:shape==='paper'?T.DoubleSide:T.FrontSide}))
+ const geo=reuse('swarmGeo'+shape,()=>shape==='spark'?new T.OctahedronGeometry():shape==='bubble'?new T.IcosahedronGeometry(1,0):shape==='paper'?C.page():C.torn())
+ if(shape==='bubble'){mat.transparent=true;mat.opacity=.61;mat.depthWrite=false}
  const cloud=node(root,new T.InstancedMesh(geo,mat,count)),o=new T.Object3D()
  cloud.frustumCulled=false;cloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
  anim.push((t,h,quality)=>{
@@ -838,18 +1312,19 @@ function swarm(root,count,shape,color,anim,update){
 function combineProps(root,anim){
  const bins=new Map()
  root.traverse(o=>{
-   if(!o.isMesh||o.isInstancedMesh||o.material.transparent||o.material.envMap||o.material.map)return
-   const key=o.geometry.id+'-'+o.material.type
+   if(!o.isMesh||o.isInstancedMesh||o.material.transparent||o.material.envMap||o.userData.wick)return
+   const key=o.geometry.id+'-'+finishKey(o.material)
    if(!bins.has(key))bins.set(key,[])
    bins.get(key).push(o)
  })
  const packs=[]
  for(const [key,items] of bins){
    if(items.length<4)continue
-   const first=items[0],mat=reuse('prop'+first.material.type,()=>{
+   const first=items[0],mat=reuse('prop'+finishKey(first.material),()=>{
      const m=first.material.clone();m.color.set(0xffffff);return m
    })
    const pack=node(root,new T.InstancedMesh(first.geometry,mat,items.length))
+   pack.castShadow=first.castShadow;pack.receiveShadow=true
    pack.frustumCulled=false;pack.instanceMatrix.setUsage(T.DynamicDrawUsage)
    for(let o of items)o.layers.disable(0)
    packs.push({pack,items})
@@ -875,9 +1350,10 @@ function adventure(map,live,anim,sun){
  const {quest:q,n,route:r,y:H}=map
  const ice=0x8cfaff,amber=0xffc252,rose=0xff497e
  const sat=x=>Math.min(1,Math.max(0,x))
+ spellFilaments(live,anim,q,r)
  const dome=group(live)
- let glass=ball(dome,ice,0,0,0,1.32,true)
- glass.material=reuse('dome',()=>new T.MeshBasicMaterial({color:0x86ffe2,transparent:true,opacity:.19,depthWrite:false}))
+ let glass=mesh(dome,reuse('domeGeo',()=>new T.SphereGeometry(1,32,20)),ice,0,0,0,1.32,1.32,1.32,null,true)
+ glass.material=reuse('dome',()=>veil('shield',0x86ffe2))
  let trim=group(dome)
  for(let s of [-1,1])circle(trim,0x93ffd0,0,s*.14,0,1.31,.012)
  for(let j=0;j<12;j++){
@@ -887,6 +1363,8 @@ function adventure(map,live,anim,sun){
  batch(trim)
  const hit=halo(dome,0xb0fff1,0,0,0,4)
  anim.push((t,h)=>{
+   glass.material.uniforms.clock.value=t
+   glass.material.uniforms.pulse.value=sat(1-(t-q.absorb)*4)
    dome.visible=q.shield>t;dome.position.set(h.x,h.y+1,h.z)
    trim.rotation.y=t*1.1;trim.rotation.z=.27*sin(t*3)
    hit.visible=t-q.absorb<.26
@@ -970,7 +1448,8 @@ function adventure(map,live,anim,sun){
      let vat=group(live,p.x,p.y-.075,p.z)
      box(vat,0x79ec47,0,0,0,p.w,.066,p.d,null,true)
      for(let s of [-1,1])beam(vat,brass,0,0,s*p.d/2,p.w,.09,.08)
-     let sheet=box(vat,ice,0,.06,0,p.w,.055,p.d,null,true)
+     let sheet=cushion(vat,ice,0,.06,0,p.w,.055,p.d,null,.067)
+     sheet.material=reuse('iceFace',()=>new T.MeshStandardMaterial({color:0xc9faff,transparent:true,opacity:.91,emissive:0x489aa9,roughness:.19,envMap:probe,map:tile('marble')}))
      anim.push(t=>sheet.scale.x=p.w*sat((4.4*map.mode.duration-p.frozen+t)*5)*sat((p.frozen-t)*4))
    }
    if(q.tasks.includes(p.i)||n===3&&p.i===9||n===4&&p.i===12){
@@ -1067,14 +1546,9 @@ function scenery(map,live,anim,sun){
    let brush=group(live);broom(brush)
    anim.push(t=>{brush.position.set(-7+1.8*sin(t),1.46,6);brush.rotation.z=-1.24+.23*sin(5*t)})
    for(let j=0;j<2;j++){
-     let pic=group(live,-15.08,4.35+4*j,4.3-j*9);pic.rotation.y=PI/2
+     let pic=group(live,-16.08,4.35+4*j,6.45-j*13.8);pic.rotation.y=PI/2
      ornate(pic,0,0,0,2.5,3.2,0x51304f)
-     ball(pic,honey,0,0,.04,.96);drum(pic,ink,0,.89,.26,.97,.14)
-     for(let s of [-1,1]){
-       ball(pic,cream,s*.37,.03,.87,.23)
-       let eye=ball(pic,ink,s*.37,.04,1.05,.096)
-       anim.push((t,h)=>{eye.position.x=s*.37+.105*Math.tanh((pic.position.z-h.z)*.41);eye.position.y=.045+.092*Math.tanh(h.y-pic.position.y+1)})
-     }
+     owlPanel(pic,j,anim)
    }
    const b=r[12]
    for(let j=0;j<[4,6,8,10][map.mode.id];j++){
@@ -1178,8 +1652,11 @@ function sabotage(map,live,anim,sun){
    for(let j=0;j<count;j++){
      const g=group(live)
      book(g,0,0,0,.92,.62,.175,j);batch(g)
+     const leaf=mesh(g,reuse('ruffle',C.page),cream,0,.112,0,.797,.143,.573)
+     leaf.material=reuse('parchment',()=>new T.MeshLambertMaterial({color:cream,side:T.DoubleSide}))
+     anim.push(t=>{leaf.rotation.z=.214*sin(sceneTime(t)*6+j);leaf.position.y=.148+.057*cos(sceneTime(t)*6+j)})
      anim.push(t=>{
-       const u=sceneTime(t)*mode.event,a=j*2.39+u*(1.8-.22*q.done.length),v=(j*.618+.07*u)%1
+       const u=sceneTime(t)*mode.event,a=j*2.39+u*(1.8-.22*q.done.length)+sin(j*3.1)*.52,v=(j*.317+.07*u)%1
        const fade=sat((strength()-j/count*.87)*5)
        g.visible=fade>0
        const d=(1.34+2.35*v)*(.4+.6*strength())
@@ -1188,11 +1665,11 @@ function sabotage(map,live,anim,sun){
        g.rotation.set(.33*sin(a*3),-a,.6*sin(a))
      })
    }
-   for(let k=0;k<2;k++)swarm(live,95,k?'spark':'paper',k?0x92ffdc:cream,anim,(o,j,t,h,c)=>{
-     const u=sceneTime(t)*mode.event,f=(j*.618+u*.16)%1,a=j*2.4+u*2.3,d=(1+3.1*f)*(.47+.53*strength())
+   for(let k=0;k<2;k++)swarm(live,72,k?'spark':'paper',k?0x92ffdc:cream,anim,(o,j,t,h,c)=>{
+     const u=sceneTime(t)*mode.event,f=(j*.417+u*.16)%1,a=j*2.4+u*2.3+.38*sin(j*13+u),d=(1+3.1*f)*(.47+.53*strength())
      c.visible=strength()>0
      o.position.set(centre.x+d*sin(a),H-4.9+f*5.4-5*q.dispersion**2,centre.z+d*cos(a))
-     o.rotation.set(j+a,a,.57*sin(a));o.scale.set(k?.1:.46,k?.1:.03,k?.1:.34).multiplyScalar(strength())
+     o.rotation.set(j+a,a,.57*sin(a));o.scale.set(k?.047:.34,k?.047:.14,k?.047:.224).multiplyScalar(strength())
    })
    // Luminous ribbons arc inwards before climbing to the ceiling.
    for(const [j,i] of q.tasks.entries()){
@@ -1203,7 +1680,7 @@ function sabotage(map,live,anim,sun){
        a.set(p.x-.62*sin(p.a),p.y+1.09,p.z-.62*cos(p.a))
        o.position.copy(a).multiplyScalar((1-f)**2).addScaledVector(mid,2*f*(1-f)).addScaledVector(centre,f*f)
        o.position.y+=.18*sin(f*38-t*4);o.position.x+=.17*cos(f*36-t*4)
-       o.scale.setScalar(.048+.067*Math.max(0,sin(f*27-t*13)))
+       o.scale.setScalar(.024+.049*Math.max(0,sin(f*27-t*13)))
      })
    }
    anim.push(t=>{
@@ -1216,13 +1693,17 @@ function sabotage(map,live,anim,sun){
  }
  if(n===2){
    const liquid=group(live,0,0,-1.7)
-   const pool=drum(liquid,0x279b6e,0,-.12,0,25,.24,1,48,true)
-   pool.material=reuse('flood',()=>new T.MeshStandardMaterial({color:0x30b37d,emissive:0x10573f,metalness:.31,roughness:.22,envMap:probe}))
-   for(let j=0;j<6;j++)circle(liquid,0x81ffaf,0,.016,0,1+j*2.7,.004)
+   const grid=reuse('rippleGrid',()=>C.patch(64,46,(u,v)=>[v*cos(u*tau),v*sin(u*tau),0],true))
+   const pool=mesh(liquid,grid,0x38d987,0,0,0,25,25,1,null,true)
+   pool.rotation.x=-PI/2
+   pool.material=reuse('flood',()=>veil('potion',0x27de86))
+   pool.renderOrder=1
    const flow=()=>q.leak>0?inflow(q):0
    const spread=()=>q.level>=0?1:sat(q.leak/1.8)
    const source=group(live,0,1.75,-1.7)
    cauldron(source,1.48,0x37ffaf)
+   const soup=mesh(source,reuse('brewGrid',()=>C.patch(34,24,(u,v)=>[v*cos(u*tau),v*sin(u*tau),0],true)),0x70ffae,0,.006,0,1.16,1.16,.83,null,true)
+   soup.rotation.x=-PI/2;soup.material=pool.material
    const glowPot=halo(source,0x65ff9a,0,.2,0,4)
    const lightPot=node(live,new T.PointLight(0x49ff94,25,11),0,2.4,-1.7)
    anim.push(t=>{
@@ -1231,6 +1712,7 @@ function sabotage(map,live,anim,sun){
      glowPot.scale.setScalar(2+f*(2+sin(a*8)))
      lightPot.intensity=20+f*(50+12*sin(a*10))
      lightPot.position.y=Math.max(2.4,q.level+.72)
+     pool.material.uniforms.clock.value=a
      liquid.visible=spread()>0&&(flow()>0||q.level>=0)
      liquid.position.y=Math.max(.039,q.level)
      liquid.scale.set(spread(),1,spread())
@@ -1246,16 +1728,19 @@ function sabotage(map,live,anim,sun){
      edge.rotation.x=-.25
      const arc=ball(jet,0x60ff80,0,1.75,1.23,.23,true)
      arc.scale.z=.43
-     const run=box(jet,0x8dff90,0,.036,2,.56,.05,1,null,true)
+     const run=mesh(jet,reuse('runoff',()=>C.patch(6,18,(u,v)=>[(u-.5)*(.9+.13*sin(v*37)),.7*sin(u*PI),v-.5],true)),0x8dff90,0,.042,2,.56,.05,1,null,true)
+     edge.material=arc.material=run.material=reuse('verdigris',()=>veil('jet',0x56ff9c))
+     edge.geometry=reuse('tallJet',()=>new T.CylinderGeometry(1.7,1,1,12,16))
      anim.push(t=>{
        const active=!q.done.includes(i)
        cap.visible=active
        jet.visible=active&&q.leak>0&&q.level<1.88
+       run.material.uniforms.clock.value=t
        run.scale.z=14*sat(q.leak/1.65);run.position.z=1.64+run.scale.z/2
        edge.scale.x=.12+.03*sin(t*16+j)
      })
    }
-   swarm(live,120,'spark',0xabffae,anim,(o,j,t,h,c)=>{
+   swarm(live,120,'bubble',0xabffae,anim,(o,j,t,h,c)=>{
      c.visible=spread()>0&&(flow()>0||q.level>=0)
      const f=(j*.37+t*.8)%1
      o.position.set(spread()*15*sin(j*3.2),Math.max(0,q.level)+.54*f,-1.7+spread()*15*cos(j*.79))
@@ -1274,11 +1759,17 @@ function sabotage(map,live,anim,sun){
    const centre=new V(...aim),energy=halo(live,0xc1dbff,...aim,4)
    ball(live,gold,...aim,.52,true)
    const chaos=()=>impact()*q.planets.reduce((count,angle)=>count+(angle!==0),0)/3
+   const rotation=t=>sceneTime(t)*.5+chaos()*sin(3*sceneTime(t))*1.12
+   const crank=group(live,centre.x,centre.y-1.54,centre.z)
+   crank.rotation.x=-.76
+   pinion(crank,brass,0,0,0,1.21,24,anim,rotation)
+   pinion(crank,copper,1.736,0,0,.603,12,anim,t=>.232-2*rotation(t))
+   pinion(crank,copper,-1.736,0,0,.603,12,anim,t=>.232-2*rotation(t))
    for(let j=0;j<3;j++){
      const g=group(live,...aim),radius=1.26+j*.86
      circle(g,brass,0,0,0,radius,.022)
      const orb=group(g,radius,0,0)
-     ball(orb,[0xe88838,0x69beff,0xd89ce8][j],0,0,0,.32+j*.07)
+     const globe=sphereMap(orb,[0xe88838,0x69beff,0xd89ce8][j],0,0,0,.32+j*.07)
      circle(orb,cream,0,0,0,.46+j*.07,.026).rotation.z=.34
      const settled=halo(orb,0x81fff0,0,0,0,1.55)
      anim.push(t=>{
@@ -1289,6 +1780,7 @@ function sabotage(map,live,anim,sun){
        const origin=q.corrected?.[j]
        const phase=(broken||origin==null?u:seconds+origin)*(1.52+j*.33)
        g.rotation.y+=a*Math.atan2(sin(phase),cos(phase))+tau*sat((parade-.16)*2.6)
+       globe.rotation.y=sceneTime(t)*(.63+j*.22)
        orb.position.x=radius+a*.45*sin(u*4+j)
        settled.visible=!broken||impact()<.5
      })
@@ -1331,8 +1823,15 @@ function sabotage(map,live,anim,sun){
    })
  }
  if(n===4){
+   for(let i=0;i<8;i++){
+     const cracks=group(live,0,H-.38,0)
+     cracks.rotation.y=i*PI*.25
+     for(let j=0;j<10;j++)line(cracks,ink,[.15*sin(j*3),0,j*.63],[.15*sin((j+1)*3),0,(j+1)*.63],.041)
+     batch(cracks)
+     anim.push(()=>{cracks.visible=i<2*atticStage(q);cracks.scale.z=.55+.25*atticStage(q)})
+   }
    for(let j=0;j<9;j++){
-     const joist=beam(live,oak,0,0,0,5.6,.34,.45)
+     const joist=mesh(live,reuse('shattered',C.torn),oak,0,0,0,5.6,.34,.45,grain)
      anim.push((t,h)=>{
        const phase=atticStage(q),u=sceneTime(t)*mode.event
        const f=(u*.21+j*.618)%1
@@ -1350,6 +1849,17 @@ function sabotage(map,live,anim,sun){
      o.scale.set(size,.55*size,2.7*size);o.rotation.set(a*4,u+j,0)
      if(q.scene){o.position.copy(to);o.position.x+=sin(j)*3;o.position.y-=a*6}
    })
+   for(let k=0;k<6;k++){
+     const plume=halo(live,0xac9281,0,0,0,1)
+     plume.material=reuse('timberDust'+k,()=>new T.SpriteMaterial({map:glow,color:0xdfbe9a,transparent:true,depthWrite:false}))
+     anim.push((t,h,quality)=>{
+       const f=(sceneTime(t)*mode.event*.21+k*.618)%1,phase=atticStage(q)
+       plume.visible=quality>0&&phase>1&&k<(phase-1)*3&&f>.69
+       plume.position.set(8*cos(k*3.6),Math.max(.5,H-.65-f*f*H),8*sin(k*3.6))
+       plume.scale.setScalar(1+6*f*f)
+       plume.material.opacity=.29*sat((f-.69)*7)*sat((1-f)*9)
+     })
+   }
    // The dust advances with the player. These cosmetic fragments never collide.
    swarm(live,71,'spark',0xf3dbbb,anim,(o,j,t,h,c)=>{
      const f=(j*.618+sceneTime(t)*mode.event*.32)%1
@@ -1406,14 +1916,14 @@ const satRoof=u=>Math.min(1,u*2)
 
 export function buildManor(map){
  let n=map.n,scene=new T.Scene(),base=group(scene),live=group(scene),anim=[]
- scene.background=vista(n)
+ scene.background=map.roof?landscape(5):vista(n)
  scene.fog=new T.FogExp2([0xfbc88d,0x438572,0x38ada9,0x5952a9,0x603868,0x604984][n],map.roof?.024:.017)
- const sun=node(scene,new T.DirectionalLight(n===0?0xffe6ad:light[n],n===0?2.16:1.75),15,34,11)
+ const sun=node(scene,new T.DirectionalLight([0xffdfac,0x9fffe0,0xa2ffe4,0xaec8ff,0xd7d5ff,0xc8d7ff][n],n===0?2.24:1.94),15,34,11)
  sun.target.position.set(0,map.y*.42,0);scene.add(sun.target)
  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-25,right:25,bottom:-26,top:26,near:.3,far:76})
- sun.shadow.normalBias=.036;sun.shadow.bias=-.0005
- scene.add(new T.HemisphereLight(n===0?0xfff0d7:0xc2dcff,n===0?0xe59a88:0x9e7199,n===0?1.64:1.36))
- node(scene,new T.DirectionalLight(0xffc190,.61),-6,5,-4)
+ sun.shadow.normalBias=.023;sun.shadow.bias=-.0005
+ scene.add(new T.HemisphereLight(n===0?0xfff0d7:0xd9eaff,n===0?0xe59876:0xac7687,n===0?1.4:1.21))
+ node(scene,new T.DirectionalLight(0xffceaa,.54),-6,5,-4)
  const magic=node(scene,new T.PointLight(light[n],13,6))
  if(n>=4){
    const flash=group(live)
@@ -1508,16 +2018,25 @@ export function buildManor(map){
    adventure(map,props,anim,sun)
    combineProps(props,anim)
  }
+ const wicks=[]
+ base.traverse(o=>{if(o.userData.wick)wicks.push(o)})
+ anim.push(t=>wicks.forEach((v,i)=>{v.scale.y=.164+.026*sin(14*t+i)+.021*cos(t*7+i);v.rotation.z=.14*sin(9*t+i)}))
  const candles=[]
  base.traverse(o=>{if(o.isSprite&&o.material.color.getHex()===0xff8528)candles.push(o)})
  anim.push(t=>candles.forEach((v,i)=>v.scale.setScalar(1.33+.18*sin(12*t+i)+.1*sin(19*t+i*2))))
  batch(base)
+ const cull=visibility(base),budget=geometryBudget(scene),substitute=variants(scene)
+ const tileGroups=[]
+ if(map.roof)base.traverse(o=>{
+   if(o.material?.map?.userData.pbr==='shale'){o.castShadow=false;tileGroups.push(o)}
+ })
  const vertices=new Float32Array(220*3)
  for(let j=0;j<vertices.length;j++)vertices[j]=(Math.random()-.5)*22
  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(vertices,3))
- const dust=node(live,new T.Points(geom,reuse('dust'+n,()=>new T.PointsMaterial({color:light[n],size:.063,transparent:true,opacity:.83}))))
- const shadow=drum(live,ink,0,0,0,.46,.014)
- shadow.material=reuse('shade',()=>new T.MeshBasicMaterial({color:0x231331,opacity:.44,transparent:true}))
+ const dust=node(live,new T.Points(geom,reuse('dust'+n,()=>new T.PointsMaterial({color:light[n],map:glow,size:.097,transparent:true,opacity:.83,depthWrite:false}))))
+ const shadow=mesh(live,reuse('contact',()=>new T.PlaneGeometry()),ink,0,0,0,1.81,1.55,1)
+ shadow.rotation.x=-PI/2;shadow.castShadow=false;shadow.receiveShadow=false
+ shadow.material=reuse('shade',()=>new T.MeshBasicMaterial({color:0x150f1e,opacity:.83,map:glow,transparent:true,depthWrite:false}))
  const flame=group(live)
  if(n===0){
    const b=map.route[8];flame.position.set(b.x,.51,b.z+1)
@@ -1528,7 +2047,9 @@ export function buildManor(map){
  let quality=1,lastShadow=-10
  const trails=new Map()
  return {scene,live,shadow,walls,quality(q){
-   quality=q;geom.setDrawRange(0,[60,133,220][q])
+   quality=q;budget(q);substitute(q)
+   for(const g of tileGroups)g.layers.set(q===2?0:1)
+   materials(scene,q,probe);geom.setDrawRange(0,[60,133,220][q])
    sun.castShadow=q>0;sun.shadow.autoUpdate=q===2;sun.shadow.needsUpdate=true
    const size=q===2?1536:768
    if(sun.shadow.mapSize.x!==size){
@@ -1538,21 +2059,31 @@ export function buildManor(map){
  },trail(m,bad){
    let dots=[]
    for(let j=0;j<[3,6,9][quality];j++)dots.push(jewel(m,bad?(j%2?0x9cff66:0xa450ed):j%2?0xa9ffff:0xffcc66,0,0,0,.05))
-   trails.set(m,{dots,bad,last:m.position.clone()})
- },render(t,h){
-   if(quality===1&&t-lastShadow>.085){sun.shadow.needsUpdate=true;lastShadow=t}
+   const aura=halo(m,bad?0xa9ff41:0x6eeaff,0,0,0,1.82)
+   const tail=group(m)
+   mesh(tail,reuse('comet',()=>new T.ConeGeometry(1,1,9)),bad?0xb570ed:0xbffffc,0,0,-.55,.032,.95,.032,null,true).rotation.x=-PI/2
+   trails.set(m,{dots,bad,tail,aura,last:m.position.clone()})
+ },render(t,h,cam){
+   if(cam)cull(cam,quality)
+   if(quality===1&&(t-lastShadow>.085||map.quest?.scene)){sun.shadow.needsUpdate=true;lastShadow=t}
    magic.position.set(h.x+.4,h.y+1.85,h.z+.47);magic.intensity=5.1+sin(t*3)
    if(map.quest?.scene&&map.quest.scene<.74){
      const pos=map.stage?.actor||[0,map.y*.56,-5];magic.position.set(pos[0]-1.1,pos[1]+2.9,pos[2]+2.16);magic.intensity=8+2.3*sin(38*map.quest.scene);magic.color.set(0xffedda)
    }else if(map.roof){
      magic.position.set(3.65*sin(t*1.27),2.82,-4);magic.intensity=7;magic.color.set(0xc6ff9c)
    }else magic.color.set(light[n])
+   if(!map.roof&&map.quest&&t-map.quest.cast<.54&&!map.quest.scene){
+     magic.color.set([0xffcf81,0xa1faff,0xb780ff,0x75ffd4][map.quest.fx]||light[n])
+     magic.intensity+=13*clamp01(1-(t-map.quest.cast)/.54)
+   }
    dust.position.y=h.y;dust.rotation.y=t*.07
    flame.scale.y=1+.22*sin(t*16)
    for(let fn of anim)fn(t,h,quality)
    for(let [m,a] of trails){
      if(!m.parent){trails.delete(m);continue}
      let v=a.last.sub(m.position).normalize()
+     if(v.lengthSq()>.1)a.tail.quaternion.setFromUnitVectors(new V(0,0,-1),v)
+     a.aura.scale.setScalar(1.44+.29*cos(t*22))
      a.dots.forEach((b,j)=>{
        b.position.copy(v).multiplyScalar(.16*(j+1))
        b.position.y+=.077*sin(t*18+j)
@@ -1561,5 +2092,5 @@ export function buildManor(map){
      })
      a.last.copy(m.position)
    }
- },dispose(){sun.shadow.dispose();geom.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}}
+ },dispose(){sun.shadow.dispose();geom.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.owned){o.geometry.dispose();o.material.dispose()}})}}
 }

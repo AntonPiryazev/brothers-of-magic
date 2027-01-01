@@ -1,16 +1,17 @@
 import * as T from './three.js'
-import {Cut,joint} from './atelier.js'
+import {Cut,joint} from './atelier.js?v=12'
+import {finishSurface} from './surfaces.js'
 
 // One shared, unadorned short sword. Separate faces give the two edges a
 // narrow bevel and the middle ridge its own changing specular reflection.
 let steel,metal,grip,leather
 function smith(){
- const pos=[],rgb=[]
+ const pos=[],rgb=[],uv=[]
  function panel(a,b,c,d,shade){
    const col=new T.Color(shade)
-   for(let p of [a,b,c,a,c,d]){pos.push(...p);rgb.push(col.r,col.g,col.b)}
+   for(let p of [a,b,c,a,c,d]){pos.push(...p);uv.push(.5+p[1]*2.1,.5+p[0]*2.2+p[2]);rgb.push(col.r,col.g,col.b)}
  }
- const stations=[[.116,.061,.018],[.178,.061,.018],[.677,.048,.013],[.764,.037,.011],[.913,.0001,.0001]]
+ const stations=[[.116,.061,.018],[.178,.061,.018],[.432,.055,.015],[.676,.048,.013],[.683,.047,.013],[.692,.048,.013],[.764,.037,.011],[.913,.0001,.0001]]
  for(let side of [-1,1])for(let i=1;i<stations.length;i++){
    const band=([y,w,t])=>[[-w,y,0],[-w*.78,y,t*.58*side],[0,y,t*side],[w*.78,y,t*.58*side],[w,y,0]]
    let a=band(stations[i-1]),b=band(stations[i])
@@ -41,14 +42,16 @@ function smith(){
  metal=new T.BufferGeometry()
  metal.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  metal.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ metal.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  metal.computeVertexNormals()
  steel=new T.MeshStandardMaterial({vertexColors:true,metalness:.48,roughness:.27,side:T.DoubleSide})
- const wrap=new Cut(new T.Group())
+ finishSurface(steel,'forge')
+ const wrap=new Cut(new T.Group(),2)
  wrap.form(0x39251f,[[-.111,.028,.027],[-.04,.031,.029],[.082,.027,.027]],10,4)
  let winding=[]
  for(let i=0;i<=80;i++){
    let a=i*Math.PI/5
-   winding.push([.028*Math.cos(a),-.102+.00225*i,.028*Math.sin(a),.003])
+   winding.push([.028*Math.cos(a),-.102+.00225*i+.004*Math.sin(a),.028*Math.sin(a),.003])
  }
  wrap.strand(0x57382a,winding,4,80)
  const mesh=wrap.finish()
