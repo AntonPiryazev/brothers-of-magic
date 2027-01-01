@@ -1,6 +1,6 @@
 import {modes,rests,snapshot,recover} from './difficulty.js'
 const profile=modes[Number(process.env.RANK??1)]
-import {prepare,interact,turnPlanet,castPower,repel,ready} from './quest.js'
+import {armFlood,prepare,interact,turnPlanet,castPower,repel,ready} from './quest.js'
 import {room,move,spawn,step,range,inside,animate,boom,danger,targetFor,activate} from './climb.js'
 import assert from 'node:assert/strict'
 const {hypot}=Math
@@ -10,6 +10,7 @@ const {hypot}=Math
 function trial(n,phase=0,secret=false){
  let m=prepare(room(n,profile)),h=spawn(m),inputs=[]
  h.time=phase
+ if(n===2){m.quest.event=phase;armFlood(m.quest)}
  const stop=(M,i)=>i>20?M.quest.branch[i-21]:M.route[i]
  const order=secret?[1,2,3,4,21,22,21,4,5]:Array.from({length:20},(_,i)=>i+1)
  let from=0
@@ -147,7 +148,10 @@ for(let n=0;n<5;n++){
  run(720)
  assert.equal(scenes,1)
  if(!n)assert(m.route[12].on)
- if(n===2){assert(q.level>0&&hits);q.done.push(2,6,12);run(180);assert(q.level<0)}
- if(n===4){assert(m.route[15].falling&&!m.route[15].on);run(360);assert(m.route[15].on)}
+ if(n===2){
+   assert.equal(q.level,-1);armFlood(q);run(599);assert.equal(q.level,-1)
+   run(360);assert(q.level>0&&hits);q.done.push(2,6,12);run(180);assert(q.level<0)
+ }
+ if(n===4){assert(!m.route[15].falling);assert.equal(q.lost[15],undefined)}
 }
 console.log('Abilities, gates, events and recovery OK')

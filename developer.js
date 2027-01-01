@@ -1,5 +1,5 @@
-import {modes} from './difficulty.js?v=8'
-import {names} from './climb.js?v=8'
+import {modes} from './difficulty.js?v=11'
+import {names} from './climb.js?v=11'
 
 // Temporary playtest controls. A normal visit never mounts the developer UI.
 const $=s=>document.querySelector(s)

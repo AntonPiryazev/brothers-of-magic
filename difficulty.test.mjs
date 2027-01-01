@@ -19,7 +19,7 @@ for(const mode of modes){
    assert.equal(m.helpers.length,id?0:2)
    assert.equal(rests[n].length,3)
    const q=m.quest
-   if(n===1||n===2)assert.equal(q.tasks.length,id+2)
+   if(n===1||n===2)assert.equal(q.tasks.length,3)
    if(n===3){
      // All 64 arrangements, including incorrect player inputs, must be solvable.
      for(let state=0;state<64;state++){

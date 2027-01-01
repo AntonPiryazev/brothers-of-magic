@@ -1,12 +1,12 @@
 import {player} from './players.js?v=6'
 import {flatActor} from './canvas.js?v=6'
-import {modes,bossHealth,fredStep,volley} from './difficulty.js?v=8'
-import {journey,save} from './journey.js?v=9'
+import {modes,bossHealth,fredStep,volley} from './difficulty.js?v=11'
+import {journey,save} from './journey.js?v=11'
 let rank=modes[1],sequence=0,warning=false
 let bossSpell=-10,bossHit=-10
-import {companion} from './spark.js?v=10'
-import {house} from './house.js?v=9'
-import {developer} from './developer.js?v=8'
+import {companion} from './spark.js?v=11'
+import {house} from './house.js?v=11'
+import {developer} from './developer.js?v=11'
 let john,castTap=false
 import * as T from './three.js'
 const $=s=>document.querySelector(s),canvas=$('canvas'),rend=(canvas.getContext('webgl2',{antialias:true})||canvas.getContext('webgl',{antialias:true}))?new T.WebGLRenderer({canvas,antialias:true}):software(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.05,110),PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,V=T.Vector3

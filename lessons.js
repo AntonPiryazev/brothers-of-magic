@@ -1,4 +1,4 @@
-import {takes} from './sparkVoice.js?v=10'
+import {takes} from './sparkVoice.js?v=11'
 
 // Controls inside one group are held together. A space separates ordered steps.
 export const lessons={
@@ -140,6 +140,7 @@ export class Training {
      if(fresh('jump')&&Math.hypot(p.x-h.x,p.z-h.z)<4.42)return this.watch('jump')
    }
    // No two consecutive popups on one landing. A newly unlocked gate is an exception.
+   if(m.n===2&&q.event>=0&&!q.scene&&fresh('valve'))return 'valve'
    const task=m.n===1?'book':'valve'
    if(q.tasks.includes(i)&&!q.done.includes(i)&&fresh(task))return task
    if(m.n===3&&i>=9&&i<=12&&!q.aligned&&fresh('orbit'))return 'orbit'
@@ -207,7 +208,7 @@ export class Training {
      return {key:'again',tone:'gold',text:variations[risk?2:moving?1:0][f%2],keys:'forward+jump'}
    }
    if(this.rank>=2)return
-   if(m.n===2&&m.quest.event>=0&&m.quest.done.length<m.quest.tasks.length&&h.y-m.quest.level<2)
+   if(m.n===2&&m.quest.level>=0&&m.quest.done.length<m.quest.tasks.length&&h.y-m.quest.level<2)
      return {key:'hurry',tone:'red',text:'Зелье уже у ног! Скорее к вентилям!'}
    if(g.bonus===1)return {key:'alcove',tone:'gold',text:'Прыгай к тайнику в центре зала!',keys:'forward+jump'}
    if(i===4&&!m.quest.r)return {key:'rune',tone:'gold',text:'В стороне от пути спрятана руна. Посмотри в центр зала!',keys:'turn'}

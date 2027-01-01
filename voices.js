@@ -1,4 +1,4 @@
-import {subtitles} from './quest.js?v=5'
+import {subtitles} from './quest.js?v=11'
 // Shared recordings, scheduled in AudioContext time. Offsets exclude the next take.
 const cues={
  hop:[0,.32,1.08,'Хоп!'],effort:[0,1.84,2.52,'Ха!'],hurt:[0,3.26,4.04,'Ай!'],land:[0,4.88,5.68,'Ух!'],
@@ -8,8 +8,8 @@ const cues={
  laugh:[1,25,27.14,'Ха-ха-ха!'],ouch:[1,27.87,28.83,'Ах!'],shoot:[1,29.4,30.47,'Лови!'],
  panic:[1,31.08,32.65,'Ой-ой-ой!'],loss:[1,33.42,36.1,'Ты мне за это ответишь!']
 }
-;[[.12,3.94],[4.82,8.86],[10.32,14.85],[15.54,19.11],[19.85,24.34]].forEach(([a,b],i)=>cues[i]=[1,a,b,subtitles[i]])
-const bytes=['john','dryzd'].map(key=>fetch(new URL('./'+key+'.mp3',import.meta.url)).then(r=>r.arrayBuffer()).catch(()=>null))
+;[[.12,3.94],[0,5.36],[5.4,10.76],[10.8,16.26],[16.3,21.76]].forEach(([a,b],i)=>cues[i]=[1,a,b,subtitles[i]])
+const bytes=['john','dryzd','taunts'].map(key=>fetch(new URL('./'+key+'.mp3',import.meta.url)).then(r=>r.arrayBuffer()).catch(()=>null))
 const buffers=[]
 export function dialogue(api){
  let active,ctx,source,started,available=false
@@ -23,8 +23,8 @@ export function dialogue(api){
    if(active&&priority<active.priority)return
    stop()
    let [actor,a,b,text]=cues[key]
-   const scene=typeof key==='number',rate=scene?1.09:1
-   active={key,actor,a,b,rate,scene,priority,duration:(b-a)/rate,age:0}
+   const scene=typeof key==='number',rate=scene?(key===0?1.09:Math.max(1,(b-a)/5.5)):1
+   active={key,actor,bank:scene&&key>0?2:actor,a,b,rate,scene,priority,duration:(b-a)/rate,age:0}
    if(!scene){
      caption.textContent=text;caption.classList.toggle('villain',!!actor);caption.hidden=false
    }
@@ -45,8 +45,8 @@ export function dialogue(api){
    if((!available||paused)&&source){source.stop();source.disconnect();source=null}
    if(paused)return
    const c=active
-   if(available&&!source&&buffers[c.actor]&&c.age<c.duration-.04){
-     source=ctx.createBufferSource();source.buffer=buffers[c.actor]
+   if(available&&!source&&buffers[c.bank]&&c.age<c.duration-.04){
+     source=ctx.createBufferSource();source.buffer=buffers[c.bank]
      source.playbackRate.value=c.rate
      const g=ctx.createGain();g.gain.value=c.scene?.94:.72
      source.connect(g).connect(ctx.destination)

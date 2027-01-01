@@ -1,5 +1,5 @@
-import {modes,rests} from './difficulty.js?v=8'
-import {names} from './climb.js?v=8'
+import {modes,rests} from './difficulty.js?v=11'
+import {names} from './climb.js?v=11'
 const key='brothers-journey-v1'
 export function save(rank,level,point,training){
  try{

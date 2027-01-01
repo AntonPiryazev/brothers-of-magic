@@ -1,4 +1,4 @@
-import {lore,spells,subtitles,turnPlanet,ready} from './quest.js?v=8'
+import {lore,spells,subtitles,turnPlanet,ready} from './quest.js?v=11'
 const $=s=>document.querySelector(s)
 const icons=[
  'M5 26L21 10M11 20C3 8 20 4 28 4Q28 25 11 20M15 16H24M18 13V8M5 13V5M2 9H8',
@@ -14,7 +14,7 @@ export function panel({power,skip,tone,say,resetInput,testing}){
  try{found=new Set(JSON.parse(localStorage.getItem(store)||'[]'))}catch{}
  const host=document.createElement('section')
  host.id='magic'
- host.innerHTML='<div id="powers"></div><button id="journal" title="Журнал · J"></button><div id="scene" hidden><div><img class="medal" src="portrait1.webp?v=6" alt=""><strong>Дрызд</strong><span></span></div><button id="listen" hidden>▶ Со звуком</button><button id="skip">Пропустить ›</button></div><dialog id="pages"></dialog>'
+ host.innerHTML='<output id="overflow" hidden></output><div id="powers"></div><button id="journal" title="Журнал · J"></button><div id="scene" hidden><div><img class="medal" src="portrait1.webp?v=6" alt=""><strong>Дрызд</strong><span></span></div><button id="listen" hidden>▶ Со звуком</button><button id="skip">Пропустить ›</button></div><dialog id="pages"></dialog>'
  document.body.append(host)
  const pages=$('#pages'),bar=$('#powers'),scene=$('#scene')
  const buttons=icons.map((d,i)=>{
@@ -68,7 +68,8 @@ export function panel({power,skip,tone,say,resetInput,testing}){
          el.firstChild.style.transform='rotate('+q.planets[j]*90+'deg)'
          el.classList.toggle('aligned',!q.planets[j])
        });tone(400+i*160,ok?1480:720,.25)
-       if(ok){q.fade=h.time+1;pages.close();say('Механизм восстановлен. Звёздный мост открыт!')}
+       if(!q.planets[i])tone(480+i*92,940+i*145,.38)
+       if(ok){q.fade=h.time+1;pages.close()}
      }
    })
  }
@@ -76,6 +77,7 @@ export function panel({power,skip,tone,say,resetInput,testing}){
  $('#journal').onclick=()=>journal()
  return {collect,journal,stats,puzzle,busy:()=>pages.open,
    bind(map,hero){
+     $('#overflow').hidden=true
      m=map;h=hero;refresh();bar.hidden=m.roof;scene.hidden=true
      if(!m.roof)for(let type of ['r','s'])m.quest[type]=found.has(type+m.n)
    },
@@ -84,7 +86,13 @@ export function panel({power,skip,tone,say,resetInput,testing}){
    update(){
      if(m.roof)return
      let q=m.quest
-     let goal=['Найди путь мимо сломанной лестницы','Зачарованные книги  '+q.done.length+' / '+q.tasks.length,'Вентили  '+q.done.length+' / '+q.tasks.length,q.aligned?'Перейди звёздный мост':'Восстанови парад планет',q.keys===q.seal.length?'Доберись до окна':'Печать чердака  '+q.keys+' / '+q.seal.length][m.n]
+     const warning=$('#overflow')
+     warning.hidden=!(m.n===2&&q.leak!==null&&q.leak<0)
+     if(!warning.hidden){
+       const text='Перелив через '+Math.ceil(-q.leak)+' с'
+       if(warning.textContent!==text)warning.textContent=text
+     }
+     let goal=['Найди путь мимо сломанной лестницы','Зачарованные книги  '+q.done.length+' / '+q.tasks.length,'Вентили  '+q.done.length+' / '+q.tasks.length,q.aligned?(q.rebuilt>=1?'Перейди звёздный мост':'Мост восстанавливается…'):'Восстанови парад планет',q.keys===q.seal.length?'Доберись до окна':'Печать чердака  '+q.keys+' / '+q.seal.length][m.n]
      if($('#goal').textContent!==goal)$('#goal').textContent=goal
      buttons.forEach((b,i)=>{
        let locked=i>m.n,d=q.cool[i]-h.time

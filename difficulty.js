@@ -7,8 +7,8 @@ export const modes=['Ученик','Колдун','Магистр','Архима
    tempo:pick(.7,1,1.25,1.5),event:pick(.7,1,1.2,1.4),
    damage:pick(.5,1,1.25,1.5),cool:pick(.7,1,1.25,1.5),duration:pick(1.38,1,.94,.88),
    seal:pick([0,3],[0,1,3],[1,0,3,0],[0,1,0,3,0]),
-   books:pick([2,8],[2,5,8],[2,5,7,8],[2,4,5,7,8]),
-   valves:pick([6,12],[2,6,12],[2,6,9,12],[1,2,6,9,12]),
+   books:[2,5,8],
+   valves:[2,6,12],
    planets:pick([3,0,3],[1,3,2],[2,1,1],[1,2,1]),
    lift:pick([2,13],[2,5,13],[2,5,9,13],[2,5,9,13,16]),
    fred:pick([3,6,8],[2,3,6,8,9],[2,3,4,6,8,9],[1,2,3,4,6,7,8,9]),
@@ -71,11 +71,32 @@ export function anchor(mode,floor){
 export function snapshot(m,i){
  const q=m.quest
  return {floor:m.n,stop:i,done:[...q.done],lift:m.route.filter(p=>p.raised!=null).map(p=>p.i),
-   aligned:q.aligned,keys:q.keys,barrier:!!q.barrier}
+   aligned:q.aligned,keys:q.keys,barrier:!!q.barrier,
+   ...(m.n?{story:{clock:q.clock,level:q.level,leak:q.leak,planets:[...q.planets],
+     rebuilt:q.rebuilt,corrected:{...q.corrected},fade:q.fade,dispersion:q.dispersion,peak:Math.max(i,q.peak),lost:{...q.lost}}}:{})}
 }
 export function recover(m,h,data){
  const q=m.quest,p=m.route[data.stop]
  q.done=q.tasks.filter(i=>data.done.includes(i))
+ // Older apprentice checkpoints used two seals and two valves. A passed gate
+ // counts as solved, even if its old checkpoint predates the third goal.
+ if(m.n){
+   const state=data.story
+   q.event=0
+   if(state){
+     h.time=q.clock=state.clock
+     q.level=state.level;q.leak=state.leak
+     q.planets=[...state.planets];q.corrected={...state.corrected};q.fade=state.fade
+     q.rebuilt=state.rebuilt;q.dispersion=state.dispersion
+     q.peak=state.peak;q.lost={...state.lost}
+   }else{
+     q.done=q.tasks.filter(i=>i<data.stop||data.done.includes(i))
+     q.peak=data.stop
+     if(data.aligned)q.rebuilt=1
+     if(q.done.length===3)q.dispersion=1
+   }
+   if(m.n===2&&q.level>=p.y)q.level=p.y-.25
+ }
  q.aligned=!!data.aligned
  if(q.aligned)q.planets.fill(0)
  q.keys=data.keys;q.barrier=!!data.barrier

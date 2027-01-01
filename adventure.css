@@ -102,3 +102,5 @@ body:has(#knocked:not([hidden])) #caption{display:none}
  #scene div{max-width:80%;font-size:15px}
  #scene .medal{width:37px;height:37px}
 }
+
+#overflow{position:absolute;left:50%;bottom:25%;transform:translateX(-50%);white-space:nowrap;color:#fff4ab;background:#102239ed;border:1px solid #b9ffa4;border-radius:20px;padding:5px 13px;font:bold clamp(14px,2.4vh,20px) Georgia;pointer-events:none}

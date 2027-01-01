@@ -1,6 +1,7 @@
+import {armFlood} from './quest.js?v=11'
 import {Vector3} from './three.js'
-import {lessons,Training,message,line,events,optionalLesson,pausesGame} from './lessons.js?v=10'
-import {narrator} from './sparkVoice.js?v=10'
+import {lessons,Training,message,line,events,optionalLesson,pausesGame} from './lessons.js?v=11'
+import {narrator} from './sparkVoice.js?v=11'
 import {ember} from './ember.js?v=9'
 
 const $=s=>document.querySelector(s)
@@ -108,7 +109,9 @@ export function companion(api){
  dialog.oncancel=e=>e.preventDefault()
  ok.onclick=()=>{
    if(!forced)return
-   tutor.acknowledge(forced);save()
+   tutor.acknowledge(forced)
+   if(forced==='valve')armFlood(tutor.m.quest)
+   save()
    dialog.close();document.body.append(el)
    show(message(forced));forced=null
    api.clear()
@@ -188,6 +191,7 @@ export function companion(api){
    else done(taught[id])
  }
  function eventsAfterScene(){
+   if(tutor.m.n===2&&tutor.seen.has('valve'))armFlood(tutor.m.quest)
    if(extra()&&tutor.m.n>0)tell(line(events[tutor.m.n],'red'),4.15,3)
  }
  function follow(cam){
@@ -208,6 +212,7 @@ export function companion(api){
  function guide(cam,blocked,flight){
    const {m,h,rank}=tutor,t=h.time
    if(forced)return
+   if(!blocked&&m.n===2&&(flight||tutor.seen.has('valve')))armFlood(m.quest)
    if(blocked||flight){hide(true);return}
    if(notice&&t>=until)notice=null
    if(tutor.pending?.key==='walk'&&Math.hypot(h.x-origin.x,h.z-origin.z)>.22)done('walk')

@@ -1,5 +1,5 @@
-import {modes,layout} from './difficulty.js?v=8'
-import {questTick,questPlatform,effectiveTime,repel} from './quest.js?v=8'
+import {modes,layout} from './difficulty.js?v=11'
+import {questTick,questPlatform,effectiveTime,repel} from './quest.js?v=11'
 // Coordinates are local to the current storey. The landing seals behind John.
 export const names=['Жилая комната','Волшебная библиотека','Лаборатория зелий','Астрономическая башня','Чердак','Крыша']
 const paths=[

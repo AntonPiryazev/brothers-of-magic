@@ -1,3 +1,5 @@
+import {stage,duration} from './staging.js?v=11'
+import {atticStage,clamp01,inflow} from './quest.js?v=11'
 import * as T from './three.js'
 const {sin,cos,PI}=Math, tau=2*PI
 const oak=0x8c4930,wood=0x55293a,ebony=0x351e35,honey=0xc37a3c,brass=0xe6a24c,gold=0xffdb82,cream=0xffedb5,ink=0x211936,copper=0xc75d31
@@ -512,7 +514,7 @@ function interior(base,live,map,anim){
  for(let j=0;j<5;j++){
    let g=group(live,sin(j*2.7),2+j*.42,1.92-j*.21)
    beam(g,oak,0,0,0,1.37,.19,.55).rotation.z=j*1.41
-   jewel(g,0xff558d,.35,0,0,.086);anim.push(t=>{g.rotation.y=t*.27+j;g.position.y=2+j*.42+.21*sin(t+j)})
+   jewel(g,0xff558d,.35,0,0,.086);anim.push(t=>{g.visible=n!==2||!map.quest.scene;g.rotation.y=t*.27+j;g.position.y=2+j*.42+.21*sin(t+j)})
  }
  if(n===0){
    surface(group(base,0,1.05,-1.7),3.15,1.9,honey)
@@ -535,19 +537,17 @@ function interior(base,live,map,anim){
    else {drum(g,cream,0,0,0,.14,1.2);drum(g,brass,0,0,0,.15,.14);g.rotation.z=1}
    batch(g)
    anim.push(t=>{
-     let a=t*.6+j+(map.quest?.event>=0?(t-map.quest.event)*1.3:0)
+     let a=t*.6+j+(map.quest?.event>=0?(t-map.quest.event)*1.3*(1-map.quest.dispersion):0)
      g.rotation.y=a;g.position.set(4*sin(a),3+j*.84+.34*sin(t+j),4*cos(a))
    })
  }
  if(n===2){
-   cauldron(group(base,0,1.75,-1.7),1.48,0x37ffaf)
-   node(live,new T.PointLight(0x49ffbe,24,9),0,2.4,-1.7)
    for(let j=0;j<7;j++){
      let mist=node(live,new T.Sprite(reuse('vapour'+j,()=>new T.SpriteMaterial({map:glow,color:0x84ffdb,transparent:true,depthWrite:false}))))
-     anim.push(t=>{let f=(j/7+t*.27)%1;mist.position.set(sin(t+j)*f,2+f*3,-1.7+cos(j)*.34);mist.scale.setScalar(1.7+f*2.6);mist.material.opacity=.39*(1-f)})
+     anim.push(t=>{let f=(j/7+(t+map.quest.scene*duration(n))*.27)%1;mist.position.set(sin(t+j)*f,2+f*3,-1.7+cos(j)*.34);mist.scale.setScalar(1.7+f*2.6);mist.material.opacity=.39*(1-f)*inflow(map.quest)})
    }
    for(let j=0;j<12;j++){let m=ball(live,0x81ffcd,.83*sin(j),2,-1.7+.82*cos(j),.13,true)
-     anim.push(t=>{let u=(t*.56+j*.19)%1;m.position.y=1.69+u*2;m.scale.setScalar(.155*(1-u))})}
+     anim.push(t=>{let u=((t+map.quest.scene*duration(n))*.56+j*.19)%1;m.position.y=1.69+u*2;m.scale.setScalar(.155*(1-u)*inflow(map.quest))})}
  }
  if(n===3){
    // A brass refractor on a three-legged mount.
@@ -560,11 +560,6 @@ function interior(base,live,map,anim){
    anim.push(t=>scope.rotation.y=.35*sin(t*.4))
    drum(base,brass,0,.56,-1.7,1.56,1.12,.68)
    ball(base,gold,0,5.1,-1.7,.74,true);halo(base,0xff9834,0,5.1,-1.7,5)
-   for(let j=0;j<5;j++){
-     let g=group(live,0,5.1,-1.7),r=1.5+j*.7;g.rotation.z=j*.32
-     circle(g,brass,0,0,0,r,.009);ball(g,covers[j],r,0,0,.27+j*.06)
-     anim.push(t=>g.rotation.y=(t*.6+(map.quest?.spin||0)*2)/(1+.43*j)+j)
-   }
    for(let j=0;j<17;j++){
      const coord=i=>[4*cos(i*.8),H-2.8+sin(i*1.4),4*sin(i*.8)]
      jewel(base,cream,...coord(j),.12);line(base,light[n],coord(j),coord(j+1),.017)
@@ -717,8 +712,8 @@ function trap(root,p,anim){
    }
  }
  if(k==='junk'){
-   lathe(g,'urn',[[.48,0],[.5,.1],[.85,.33],[1,.62],[.54,.8],[.44,.96],[.67,1]],0x78548c,0,-.45,0,.53,1.12)
-   for(let y of [-.38,.22,.59])circle(g,brass,0,y,0,y===.22?.53:.315,.09)
+   beam(g,oak,0,0,0,2.4,.42,.45)
+   for(let x of [-.86,.86])box(g,ink,x,0,0,.14,.45,.48)
    updates.push((t,b)=>{g.position.y=4*(1-b.progress)+.2;g.rotation.z=b.progress*4})
  }
  if(k==='swing'){
@@ -868,7 +863,7 @@ function combineProps(root,anim){
        while(p!==root&&p.visible)p=p.parent
        if(p!==root)continue
        const pos=o.matrixWorld.elements
-       if(quality===0&&Math.abs(pos[13]-h.y)>15)continue
+       if(quality===0&&h.y>0&&Math.abs(pos[13]-h.y)>15)continue
        pack.setMatrixAt(i,o.matrixWorld);pack.setColorAt(i++,o.material.color)
      }
      pack.visible=i>0;pack.count=i
@@ -1007,7 +1002,8 @@ function adventure(map,live,anim,sun){
    o.position.set(p.x+.43*p.w*sin(a),p.y+.15+.09*sin(t*5+j),p.z+.43*p.d*cos(a))
    o.scale.set(.084,.27*sat((4.4-f)*4)*(f<1?.59+.4*sin(24*t):1),.084)
  })
- const glyph=group(live,0,H*.56+1.95,-5.7)
+ const [ax,ay,az]=map.stage?.actor||[0,H*.56,-5]
+ const glyph=group(live,ax,ay+1.95,az-.7)
  for(let k of [1.73,2.03])circle(glyph,brass,0,0,0,k,.012,false)
  for(let j=0;j<18;j++)jewel(glyph,0xb6ff36,1.87*sin(j*tau/18),1.87*cos(j*tau/18),0,.085)
  halo(glyph,0x8424cc,0,0,0,6);batch(glyph)
@@ -1015,9 +1011,9 @@ function adventure(map,live,anim,sun){
  swarm(live,62,'spark',0x83ff49,anim,(o,j,t,h,c)=>{
    let a=q.scene||0,u=(j*.618+a*3)%1,k=j*2.4+a*7
    c.visible=a>.42&&a<.76
-   o.position.set((1.52+u*.44)*sin(k),H*.56+u*4,-5.45+.48*cos(k))
+   o.position.set(ax+(1.52+u*.44)*sin(k),ay+u*4,az-.45+.48*cos(k))
    o.scale.setScalar(.024+.017*sin(k*2))
-   if(a>.47&&j%2){
+   if(!n&&a>.47&&j%2){
      const f=(t+3*a+j*.047)%1
      o.position.set(.17*sin(46*f),H*.56+1.6-(H*.56-.16)*f,-3.62+f*2.77)
      o.scale.set(.046,.239,.04)
@@ -1029,7 +1025,7 @@ function scenery(map,live,anim,sun){
  const {quest:q,n,route:r,y:H}=map
  const elapsed=t=>q.event<0?-1:q.scene?(q.scene-.72)*4.35:(t-q.event)*map.mode.event+1.23
  const sat=x=>Math.min(1,Math.max(0,x))
- const angry=()=>q.event>=0&&!q.aligned
+ 
  if(n<=1||n===4){
    let pet=group(live,-9,1,1)
    ball(pet,n===4?ink:colors[1],0,0,0,.32)
@@ -1107,28 +1103,16 @@ function scenery(map,live,anim,sun){
      star.rotation.y=-PI/2;crest(star,0,0,.71,light[1]);batch(star)
      anim.push(t=>star.scale.setScalar(.51+.49*sin(j+t)))
    }
-   for(let k=0;k<3;k++)swarm(live,[28,41,46,52][map.mode.id],'paper',[cream,0xb14b54,0x77ffd3][k],anim,(o,j,t,h,c)=>{
-     let v=elapsed(t);c.visible=v>0
-     let u=(v*.12+j*.618)%1,a=j*2.4+v*(1.65-k*.18),d=(1.34+5.68*u)*sat(v)
-     o.position.set(sin(a)*d,u*(H-1),cos(a)*d)
-     o.rotation.set(j+a,a,.57*sin(a));if(k<2)o.scale.set(k?.99:.65,k?.172:.03,k?.73:.51)
-   })
-   anim.push(t=>sun.intensity=angry()?1.49+.32*sin(t*3):1.75)
  }
  if(n===2){
-   const liquid=group(live)
-   box(liquid,0x288979,0,-.14,0,33,.28,33,null,true)
-   for(let j=0;j<5;j++)circle(liquid,0x83ffad,0,.021,-1.7,1+j*2.6,.005)
-   anim.push(t=>{liquid.position.y=q.level;liquid.visible=q.level>0;liquid.rotation.y=.013*sin(t)})
-   swarm(live,175,'spark',0x9dffc1,anim,(o,j,t,h,c)=>{
-     c.visible=q.level>0;o.position.set(15*sin(j*3.2),q.level+.33*((j*.37+t)%1),15*cos(j*.79));o.scale.setScalar(.1+.062*sin(j+t*7))
-   })
    const burst=halo(live,0xacff57,0,2,-1.7,9)
    let stir=group(live,0,2,-1.7);beam(stir,honey,.51,.5,0,.115,2.3,.12).rotation.z=-.29
-   anim.push(t=>{let a=elapsed(t);burst.visible=a>0&&a<1;burst.scale.setScalar(14*(1-sat(a)));stir.rotation.y=t*3;stir.visible=a<.1})
+   anim.push(t=>{let a=elapsed(t);burst.visible=a>0&&a<1;burst.scale.setScalar(6*(1-sat(a)));stir.rotation.y=t*3;stir.visible=a<.1})
    swarm(live,80,'spark',0xbdff47,anim,(o,j,t,h,c)=>{
-     let u=elapsed(t);c.visible=u>=0&&u<2
-     o.position.set(sin(j)*u*4,2+u*(j%8+3)-u*u*5,-1.7+cos(j)*u*4);o.scale.setScalar(.15)
+     let u=q.scene?(q.scene-.56)*duration(n):t-q.event+duration(n)*.44;c.visible=u>=0&&u<2
+     const a=j*2.39,d=.8+u*(1+j%4)
+     o.position.set(sin(a)*d,1.9+u*(j%6+3)-u*u*5,-1.7+cos(a)*d)
+     o.scale.setScalar(.071*(1-sat(u/2)))
    })
    for(let j=0;j<3;j++){
      let x=-9+j*.56
@@ -1138,21 +1122,15 @@ function scenery(map,live,anim,sun){
      let flask=group(live);bottle(flask,0,0,0,0xd956ff,1.67)
      let orb=ball(flask,light[n],0,.27,0,.295,true)
      orb.material=reuse('brew'+j,()=>new T.MeshBasicMaterial())
-     anim.push(t=>{flask.position.set(3*sin(t+j*2),3.7+.3*sin(3*t+j),-1.7+3*cos(t+j*2));orb.material.color.setHSL((t*.17+j*.38)%1,.87,.61)})
+     anim.push(t=>{flask.visible=!q.scene;flask.position.set(3*sin(t+j*2),3.7+.3*sin(3*t+j),-1.7+3*cos(t+j*2));orb.material.color.setHSL((t*.17+j*.38)%1,.87,.61)})
    }
-   swarm(live,33,'spark',light[n],anim,(o,j,t)=>{o.position.set(-9+j%3*.56,.5+(t*3+j*.62)%11,-9);o.scale.set(.115,.28,.115)})
+   swarm(live,33,'spark',light[n],anim,(o,j,t)=>{if(q.done.includes(q.tasks[j%3])){o.scale.setScalar(0);return}o.position.set(-9+j%3*.56,.5+(t*3*inflow(q)+j*.62)%11,-9);o.scale.set(.115,.28,.115)})
  }
  if(n===3){
-   const bolt=group(live,0,5.1,-1.7)
-   for(let j=0;j<13;j++)line(bolt,light[3],[.56*sin(j*2.3),j,0],[.56*sin((j+1)*2.3),j+1,0],.065)
-   batch(bolt)
-   anim.push(t=>{bolt.visible=angry()&&(!q.scene||q.scene>.74)&&(t*map.mode.event)%1.73<.36;bolt.rotation.y=t*4;sun.intensity=bolt.visible?3.1:1.75})
    swarm(live,48,'spark',0xaffeef,anim,(o,j,t)=>{
      let f=(t*.24-j*.002+1)%1;o.position.set((f-.5)*34,18-5*f,-14.5);o.scale.setScalar(.192*(1-j/49))
    })
-   swarm(live,79,'spark',gold,anim,(o,j,t,h,c)=>{
-     c.visible=angry();let v=(t+j*.277)%1;o.position.set(6*v*cos(j),5+sin(j*3)*v*5,-1.7+6*v*sin(j))
-   })
+
  }
  if(n===4){
    const mirror=group(live,-9,2,3);mirror.scale.y=1.4
@@ -1163,15 +1141,268 @@ function scenery(map,live,anim,sun){
    for(let s of [-1,1]){ball(toy,oak,s*.26,.78,0,.155);ball(toy,ink,s*.13,.56,.27,.055);ball(toy,honey,s*.33,-.26,0,.234)}
    batch(toy)
    anim.push(t=>{mirror.rotation.y=.25*sin(t*2);toy.rotation.z=.24*sin(t*3)})
-   for(let j=0;j<7;j++){
-     let beamlet=beam(live,wood,0,0,0,5,.34,.52)
-     anim.push(t=>{let a=elapsed(t)-j*2.53;beamlet.position.set(9-j*3,H-.69-4*Math.max(a,0)**2,8.35);beamlet.rotation.z=.73*Math.max(a,0);beamlet.visible=a<3})
+ }
+ if(n)sabotage(map,live,anim,sun)
+}
+
+// The same points drive the cinematic camera and the spell impact.
+// All progress derives from the simulation or the paused cutscene cursor.
+function sabotage(map,live,anim,sun){
+ const {quest:q,n,route:r,y:H,mode}=map
+ const sat=clamp01
+ const seconds=duration(n)
+ const sceneTime=t=>q.scene?q.scene*seconds:t+seconds
+ const impact=()=>q.scene?sat((q.scene-.49)*7):1
+ const {actor,aim}=stage(map)
+ const from=new V(...actor).add(new V(0,1.8,0)),to=new V(...aim)
+ const flash=halo(live,0xc0ff6b,...aim,6)
+ anim.push(()=>{flash.visible=q.scene>.52&&q.scene<.73;flash.scale.setScalar(8*(1-sat((q.scene-.56)*6)))})
+ swarm(live,56,'spark',0xc6ff7f,anim,(o,j,t,h,c)=>{
+   c.visible=q.scene>.4&&q.scene<.68
+   const f=sat((q.scene-.4)*6-j*.009)
+   o.position.lerpVectors(from,to,f)
+   o.position.y+=.21*sin(j*.8+q.scene*39)
+   o.position.x+=.12*cos(j+q.scene*56);o.scale.setScalar(.095)
+ })
+ if(n===1){
+   const centre=new V(...aim)
+   const powerSteps=[1,.76,.49,.49]
+   const strength=()=>powerSteps[q.done.length]*(1-q.dispersion)*impact()
+   const core=halo(live,0x65ffcf,...aim,8)
+   const storm=group(live,...aim)
+   for(let j=0;j<5;j++){
+     let ring=circle(storm,j%2?0xa9ffe3:gold,0,j*.63-1,0,1.2+j*.4,.014)
+     ring.rotation.z=j*.83;ring.rotation.y=.17
    }
-   swarm(live,[90,145,167,188][map.mode.id],'wood',0xc39265,anim,(o,j,t,h,c)=>{
-     c.visible=q.event>=0;let a=(t*map.mode.event*.56+j*.19)%1;o.position.set(11*sin(j*2.4)+a*2,H-a*7,10+3*cos(j));o.scale.set(.072,.053,.17);o.rotation.y=j+t*5
+   const count=[9,12,15,18][mode.id]
+   for(let j=0;j<count;j++){
+     const g=group(live)
+     book(g,0,0,0,.92,.62,.175,j);batch(g)
+     anim.push(t=>{
+       const u=sceneTime(t)*mode.event,a=j*2.39+u*(1.8-.22*q.done.length),v=(j*.618+.07*u)%1
+       const fade=sat((strength()-j/count*.87)*5)
+       g.visible=fade>0
+       const d=(1.34+2.35*v)*(.4+.6*strength())
+       g.scale.setScalar(fade)
+       g.position.set(centre.x+d*sin(a),H-3.85+4.4*v-5*q.dispersion**2,centre.z+d*cos(a))
+       g.rotation.set(.33*sin(a*3),-a,.6*sin(a))
+     })
+   }
+   for(let k=0;k<2;k++)swarm(live,95,k?'spark':'paper',k?0x92ffdc:cream,anim,(o,j,t,h,c)=>{
+     const u=sceneTime(t)*mode.event,f=(j*.618+u*.16)%1,a=j*2.4+u*2.3,d=(1+3.1*f)*(.47+.53*strength())
+     c.visible=strength()>0
+     o.position.set(centre.x+d*sin(a),H-4.9+f*5.4-5*q.dispersion**2,centre.z+d*cos(a))
+     o.rotation.set(j+a,a,.57*sin(a));o.scale.set(k?.1:.46,k?.1:.03,k?.1:.34).multiplyScalar(strength())
+   })
+   // Luminous ribbons arc inwards before climbing to the ceiling.
+   for(const [j,i] of q.tasks.entries()){
+     const p=r[i],a=new V(),mid=new V(0,H*.76,-3+j*3)
+     swarm(live,116,'spark',[0xffda73,0x7afffa,0xd7acff][j],anim,(o,k,t,h,c)=>{
+       c.visible=!q.done.includes(i)&&strength()>0
+       const f=(k*.618+sceneTime(t)*.23)%1
+       a.set(p.x-.62*sin(p.a),p.y+1.09,p.z-.62*cos(p.a))
+       o.position.copy(a).multiplyScalar((1-f)**2).addScaledVector(mid,2*f*(1-f)).addScaledVector(centre,f*f)
+       o.position.y+=.18*sin(f*38-t*4);o.position.x+=.17*cos(f*36-t*4)
+       o.scale.setScalar(.048+.067*Math.max(0,sin(f*27-t*13)))
+     })
+   }
+   anim.push(t=>{
+     const u=sceneTime(t),power=strength()
+     storm.visible=core.visible=power>0
+     storm.rotation.y=u*3;storm.rotation.z=.21*sin(u*3)
+     storm.scale.setScalar(power)
+     core.scale.setScalar(power*(8+sin(u*6)));sun.intensity=1.75+power*(.31*sin(u*3)-.26)
    })
  }
+ if(n===2){
+   const liquid=group(live,0,0,-1.7)
+   const pool=drum(liquid,0x279b6e,0,-.12,0,25,.24,1,48,true)
+   pool.material=reuse('flood',()=>new T.MeshStandardMaterial({color:0x30b37d,emissive:0x10573f,metalness:.31,roughness:.22,envMap:probe}))
+   for(let j=0;j<6;j++)circle(liquid,0x81ffaf,0,.016,0,1+j*2.7,.004)
+   const flow=()=>q.leak>0?inflow(q):0
+   const spread=()=>q.level>=0?1:sat(q.leak/1.8)
+   const source=group(live,0,1.75,-1.7)
+   cauldron(source,1.48,0x37ffaf)
+   const glowPot=halo(source,0x65ff9a,0,.2,0,4)
+   const lightPot=node(live,new T.PointLight(0x49ff94,25,11),0,2.4,-1.7)
+   anim.push(t=>{
+     const a=sceneTime(t),f=impact()*inflow(q)
+     source.rotation.z=f*.052*sin(a*31);source.position.y=1.75+.036*f*sin(a*47)
+     glowPot.scale.setScalar(2+f*(2+sin(a*8)))
+     lightPot.intensity=20+f*(50+12*sin(a*10))
+     lightPot.position.y=Math.max(2.4,q.level+.72)
+     liquid.visible=spread()>0&&(flow()>0||q.level>=0)
+     liquid.position.y=Math.max(.039,q.level)
+     liquid.scale.set(spread(),1,spread())
+   })
+   for(const [j,i] of q.tasks.entries()){
+     const p=r[i],pipe=group(live,p.x,p.y-.34,p.z)
+     const dx=-sin(p.a),dz=-cos(p.a)
+     line(pipe,copper,[0,0,0],[1.3*dx,0,1.3*dz],.12)
+     const cap=jewel(pipe,0x67ffb5,dx,0,dz,.19)
+     const jet=group(live,0,0,-1.7)
+     jet.rotation.y=j*tau/3+.36
+     const edge=drum(jet,0x60ff80,0,.91,1.52,.11,1.95,1.7,10,true)
+     edge.rotation.x=-.25
+     const arc=ball(jet,0x60ff80,0,1.75,1.23,.23,true)
+     arc.scale.z=.43
+     const run=box(jet,0x8dff90,0,.036,2,.56,.05,1,null,true)
+     anim.push(t=>{
+       const active=!q.done.includes(i)
+       cap.visible=active
+       jet.visible=active&&q.leak>0&&q.level<1.88
+       run.scale.z=14*sat(q.leak/1.65);run.position.z=1.64+run.scale.z/2
+       edge.scale.x=.12+.03*sin(t*16+j)
+     })
+   }
+   swarm(live,120,'spark',0xabffae,anim,(o,j,t,h,c)=>{
+     c.visible=spread()>0&&(flow()>0||q.level>=0)
+     const f=(j*.37+t*.8)%1
+     o.position.set(spread()*15*sin(j*3.2),Math.max(0,q.level)+.54*f,-1.7+spread()*15*cos(j*.79))
+     o.scale.setScalar(.14*(1-f))
+   })
+   for(let j=0;j<8;j++){
+     const mist=halo(live,0x8cfff3,0,0,0,1)
+     anim.push(t=>{
+       const u=sceneTime(t),f=(u*.46+j/8)%1
+       mist.position.set(sin(j*2.4)*(1+f),Math.max(1.7,q.level)+2.5*f,-1.7+cos(j)*(1+f))
+       mist.scale.setScalar(impact()*inflow(q)*1.75*sin(PI*f))
+     })
+   }
+ }
+ if(n===3){
+   const centre=new V(...aim),energy=halo(live,0xc1dbff,...aim,4)
+   ball(live,gold,...aim,.52,true)
+   const chaos=()=>impact()*q.planets.reduce((count,angle)=>count+(angle!==0),0)/3
+   for(let j=0;j<3;j++){
+     const g=group(live,...aim),radius=1.26+j*.86
+     circle(g,brass,0,0,0,radius,.022)
+     const orb=group(g,radius,0,0)
+     ball(orb,[0xe88838,0x69beff,0xd89ce8][j],0,0,0,.32+j*.07)
+     circle(orb,cream,0,0,0,.46+j*.07,.026).rotation.z=.34
+     const settled=halo(orb,0x81fff0,0,0,0,1.55)
+     anim.push(t=>{
+       const u=sceneTime(t),broken=q.planets[j]!==0
+       const a=broken?impact():Math.max(0,1-(t-(q.corrected?.[j]??-1))*1.6)
+       const parade=q.rebuilt
+       g.rotation.set(.27+j*.21+a*sin(u*2+j),a*cos(u*3+j),a*.84*sin(u*3*mode.event+j))
+       const origin=q.corrected?.[j]
+       const phase=(broken||origin==null?u:seconds+origin)*(1.52+j*.33)
+       g.rotation.y+=a*Math.atan2(sin(phase),cos(phase))+tau*sat((parade-.16)*2.6)
+       orb.position.x=radius+a*.45*sin(u*4+j)
+       settled.visible=!broken||impact()<.5
+     })
+   }
+   const bridgeGlow=group(live)
+   for(const index of [13,14]){
+     const p=r[index]
+     halo(bridgeGlow,0x829aff,p.x,p.y+.13,p.z,3.2)
+     for(const side of [-1,1])box(bridgeGlow,0xadfaff,p.x+side*p.w*.48,p.y+.02,p.z,.042,.04,p.d,null,true)
+   }
+   anim.push(()=>bridgeGlow.visible=q.scene>0&&q.scene<.56||q.rebuilt===1&&r[13].on&&r[14].on)
+   const target=new V(r[13].x,r[13].y,r[13].z)
+   swarm(live,68,'spark',0x97eaff,anim,(o,j,t,h,c)=>{
+     const v=q.rebuilt,f=(j*.618+t*1.9)%1
+     c.visible=v>.35&&v<1
+     o.position.copy(centre).lerp(target,f)
+     o.position.y+=sin(f*PI)*2+.14*sin(j)
+     o.scale.setScalar(.09)
+   })
+   swarm(live,113,'spark',gold,anim,(o,j,t,h,c)=>{
+     const u=sceneTime(t),k=q.scene?sat((q.scene-.52)*3):1
+     c.visible=chaos()>0||k>0&&k<1
+     if(k<1){
+       const p=r[13+j%2]
+       o.position.set(p.x+sin(j*2.7)*(.58+k*4),p.y+(j%8)*k-9*k*k,p.z+cos(j)*(.5+k*4))
+       o.scale.setScalar(.123*(1-k))
+     }else{
+       o.position.set(centre.x+3*sin(j+u),centre.y+2*cos(j*2+u),centre.z+2*sin(j))
+       o.scale.setScalar(.084*chaos())
+     }
+   })
+   const bolt=group(live,...aim)
+   for(let j=0;j<12;j++)line(bolt,light[3],[.22*sin(j*2.3),j*.31,0],[.22*sin((j+1)*2.3),(j+1)*.31,0],.042)
+   batch(bolt)
+   anim.push(t=>{
+     const a=sceneTime(t)
+     bolt.visible=chaos()>0&&(a*mode.event)%1.55<.48*chaos()
+     bolt.rotation.set(.2,a*5,a*2);sun.intensity=bolt.visible?2.45:1.75
+     energy.scale.setScalar(2.2+chaos()*sin(a*8)+3*sin(PI*q.rebuilt))
+   })
+ }
+ if(n===4){
+   for(let j=0;j<9;j++){
+     const joist=beam(live,oak,0,0,0,5.6,.34,.45)
+     anim.push((t,h)=>{
+       const phase=atticStage(q),u=sceneTime(t)*mode.event
+       const f=(u*.21+j*.618)%1
+       const falling=phase>1&&j<(phase-1)*3
+       joist.position.set(8*cos(j*3.6),H-.65-(falling?f*f*H:0),8*sin(j*3.6))
+       joist.rotation.z=falling?f*2.2:.043*sin(u*3+j)
+       joist.scale.x=3+phase
+     })
+   }
+   swarm(live,172,'wood',0xc39265,anim,(o,j,t,h,c)=>{
+     const phase=atticStage(q),u=sceneTime(t),a=(u*mode.event*.44+j*.19)%1
+     c.visible=impact()>0
+     const size=j%4<phase ? .051*phase : 0
+     o.position.set(12*sin(j*2.4)+a*2,Math.min(H,h.y+6)-a*7,12*cos(j))
+     o.scale.set(size,.55*size,2.7*size);o.rotation.set(a*4,u+j,0)
+     if(q.scene){o.position.copy(to);o.position.x+=sin(j)*3;o.position.y-=a*6}
+   })
+   // The dust advances with the player. These cosmetic fragments never collide.
+   swarm(live,71,'spark',0xf3dbbb,anim,(o,j,t,h,c)=>{
+     const f=(j*.618+sceneTime(t)*mode.event*.32)%1
+     c.visible=impact()>0
+     o.position.set(h.x+sin(2.4*j)*3+f,h.y+5-5*f,h.z+cos(j)*3)
+     o.scale.setScalar((.01+.005*atticStage(q))*sin(PI*f))
+   })
+   const strut=group(live,...aim)
+   beam(strut,honey,0,0,0,6,.37,.45)
+   for(let j=0;j<6;j++)line(strut,ink,[-.6+j*.19,.19-j*.063,.23],[-.41+j*.19,.127-j*.063,.23],.038)
+   anim.push(t=>strut.rotation.z=impact()*(.29+.023*sin(sceneTime(t)*5)))
+ }
 }
+
+function roofEscape(map,live,anim){
+ const frame=group(live,0,0,9.8)
+ // The dormer folds into the attic before the arena becomes playable.
+ for(const side of [-1,1]){
+   const slope=group(frame,side*1.04,3.04,0)
+   for(let j=0;j<4;j++)for(let k=0;k<4;k++){
+     const tile=box(slope,[0x614269,0x804858,0x50335b][(j+k)%3],(j-1.5)*.64,.1,(k-1.5)*.59,.67,.13,.61)
+     tile.rotation.z=-side*.11
+   }
+   for(const z of [-1.12,1.12])beam(slope,honey,0,-.08,z,2.72,.25,.19)
+   batch(slope)
+   anim.push(()=>{
+     const u=Math.max(0,1.65-map.finale-(side===1?.49:.32))
+     slope.rotation.z=side*(-.54+u*1.34)
+     slope.rotation.x=.45*u
+     slope.position.y=3.04-6*u*u
+   })
+   for(const z of [-.88,.88]){
+     const post=group(frame,side*1.84,1.21,z)
+     beam(post,oak,0,0,0,.26,2.53,.29)
+     beam(post,honey,-side*.54,.76,0,1.58,.16,.22).rotation.z=-side*.85
+     for(const y of [-.86,.91])box(post,brass,0,y,0,.29,.12,.32)
+     batch(post)
+     anim.push(()=>{
+       const u=Math.max(0,1.65-map.finale-.22+z*.13)
+       post.position.y=1.21-4.9*u*u
+       post.rotation.z=side*u*1.65
+     })
+   }
+ }
+ anim.push(()=>frame.visible=map.finale>0)
+ swarm(live,95,'wood',0xd1ae85,anim,(o,j,t,h,c)=>{
+   c.visible=map.finale>0
+   const u=1.65-map.finale
+   o.position.set(2*sin(j)*u,Math.max(0,4*u-3*u*u)+.64*cos(j),9.8+1.7*cos(j)*u)
+   o.scale.setScalar(.13*satRoof(map.finale))
+ })
+}
+const satRoof=u=>Math.min(1,u*2)
 
 export function buildManor(map){
  let n=map.n,scene=new T.Scene(),base=group(scene),live=group(scene),anim=[]
@@ -1190,7 +1421,7 @@ export function buildManor(map){
    anim.push(t=>{flash.visible=t%6.73<.14||t%6.73>.29&&t%6.73<.37})
  }
  if(n>=4)anim.push(t=>sun.intensity=1.6+(t%6.73<.14||t%6.73>.29&&t%6.73<.37?3.5:0))
- if(map.roof)rooftop(base,live,anim)
+ if(map.roof){rooftop(base,live,anim);roofEscape(map,live,anim)}
  else interior(base,live,map,anim)
  for(const b of map.helpers||[]){
    const foot=group(base,b.x,b.y,b.z)
@@ -1198,7 +1429,7 @@ export function buildManor(map){
    circle(foot,gold,0,.026,0,.46,.028)
  }
  for(let p of map.route.slice(1,-1)){
-   let moving=p.drift||p.lift||p.locked||p.gate||p.ice||p.ward||p.bridge||n===4&&p.i>=15||p.arcane||p.kind==='chest'||['lamp','book','slide','gear','orbit','pot','planet'].includes(p.kind)||['break','blink'].includes(p.trap)
+   let moving=p.drift||p.lift||p.locked||p.gate||p.ice||p.ward||p.bridge||n===4&&p.i>=5||p.arcane||p.kind==='chest'||['lamp','book','slide','gear','orbit','pot','planet'].includes(p.kind)||['break','blink'].includes(p.trap)
    let root=group(moving?live:base,p.x,p.y,p.z);root.rotation.y=p.a
    if(p.kind==='chest'){
      let front=group(root);front.rotation.y=-PI/2
@@ -1219,6 +1450,11 @@ export function buildManor(map){
    if(p.slick){
      for(let j=-2;j<=2;j++)box(root,0xa0f6ff,j*.286,.031,.05,.028,.012,p.length*.55,null,true).rotation.y=-.32
    }
+   if(n===4&&p.kind==='beam'&&!p.trap){
+     line(root,ink,[-.48,.01,-.4],[-.12,.01,.11],.018)
+     line(root,ink,[-.12,.01,.11],[.13,.01,.07],.019)
+     line(root,ink,[.13,.01,.07],[.23,.01,.39],.017)
+   }
    if(moving){if(p.kind!=='chest')batch(root);anim.push(time=>{root.position.set(p.x,p.y,p.z);root.rotation.y=p.a+p.turn;root.visible=!!(p.on||p.lift||p.falling||p.bridge)
      if(p.lift&&p.i===2)root.scale.y=p.y/p.Y
      if(p.falling){root.position.y-=p.falling**2*5;root.rotation.z=p.falling*1.52}
@@ -1230,7 +1466,16 @@ export function buildManor(map){
        root.position.y+=p.width*.5*Math.sin(angle)
      }else root.rotation.z=0
      if(p.trap==='break'&&p.warning)root.position.y+=.041*sin(p.charge*81)*p.charge
-     if(p.trap==='blink'||p.trap==='break')root.scale.y=p.recover?.06+.94*p.cooling:1})}
+     if(p.trap==='blink'||p.trap==='break')root.scale.y=p.recover?.06+.94*p.cooling:1
+     if(n===3&&p.kind==='bridge'){
+       const q=map.quest
+       const grow=q.scene?clamp01((.74-q.scene)*5):clamp01((q.rebuilt-.46-(p.i-13)*.12)*2.5)
+       if(q.scene||q.rebuilt<1){
+         root.visible=grow>0;root.scale.setScalar(grow);root.position.y-=1-grow
+       }else root.scale.setScalar(1)
+     }
+     if(n===4&&p.kind==='beam'&&!p.falling)root.rotation.z=.016*sin(time*2.7+p.i)
+   })}
    if(p.trap||p.arcane){
      let q=group(live,p.x,p.y,p.z);q.rotation.y=p.a
      anim.push(()=>q.position.set(p.x,p.y,p.z));trap(q,p,anim)
@@ -1298,7 +1543,7 @@ export function buildManor(map){
    if(quality===1&&t-lastShadow>.085){sun.shadow.needsUpdate=true;lastShadow=t}
    magic.position.set(h.x+.4,h.y+1.85,h.z+.47);magic.intensity=5.1+sin(t*3)
    if(map.quest?.scene&&map.quest.scene<.74){
-     magic.position.set(-1.1,map.y*.56+2.9,-2.84);magic.intensity=8+2.3*sin(38*map.quest.scene);magic.color.set(0xffedda)
+     const pos=map.stage?.actor||[0,map.y*.56,-5];magic.position.set(pos[0]-1.1,pos[1]+2.9,pos[2]+2.16);magic.intensity=8+2.3*sin(38*map.quest.scene);magic.color.set(0xffedda)
    }else if(map.roof){
      magic.position.set(3.65*sin(t*1.27),2.82,-4);magic.intensity=7;magic.color.set(0xc6ff9c)
    }else magic.color.set(light[n])
